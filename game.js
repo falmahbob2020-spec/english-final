@@ -37,6 +37,20 @@ let ppts = ls.get('pts', 0);
 function hdr() { $('#pname').textContent = pname || 'اكتب اسمك'; $('#ppts').textContent = ppts.toLocaleString('en'); $('#snd').textContent = muted ? 'الصوت: طافي' : 'الصوت: شغال'; }
 function setName(v) { pname = String(v || '').trim().slice(0, 20); ls.set('name', pname); hdr(); return !!pname; }
 
+// ---------- install as an app ----------
+let installEvt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (view === 'home') render(); });
+addEventListener('appinstalled', () => { installEvt = null; ls.set('installed', 1); toast('تمت! اللعبة صارت بشاشتك الرئيسية'); if (view === 'home') render(); });
+function installCard() {
+  if (standalone() || ls.get('noinstall', 0) || ls.get('installed', 0)) return '';
+  if (!installEvt && !isIOS) return '';
+  return `<div class="card install"><div><b>نزّلها بجوالك مثل التطبيق</b><span>${installEvt ? 'تفتح من الشاشة الرئيسية بضغطة، وتشتغل حتى بدون نت.' : 'من سفاري: اضغط زر المشاركة <b>⬆︎</b> وبعدها «إضافة إلى الشاشة الرئيسية».'}</span></div>
+    <div class="row">${installEvt ? '<button class="primary" id="install">نزّلها</button>' : ''}<button class="ghost" id="noinstall">لا شكرًا</button></div></div>`;
+}
+
 // ---------- lessons ----------
 const lessons = [window.LESSON_ENG];
 let curId = ls.get('lesson', 'eng-final');
@@ -57,7 +71,21 @@ ls.get('mylessons', []).forEach(d => { try { lessons.push(customLesson(d)); } ca
 let stats = ls.get('stats', {});
 let miss = ls.get('miss', {});
 let chals = ls.get('chals', {}); // code -> {mine:{pct,points,correct,total}, opp:{name,pct,points}, role}
+const GOAL = 20;
+const dayKey = (o = 0) => { const d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+let today = ls.get('today', { d: '', n: 0 }), streak = ls.get('streak', { last: '', n: 0 });
+function todayN() { return today.d === dayKey() ? today.n : 0; }
+function streakN() { return streak.last === dayKey() || streak.last === dayKey(-1) ? streak.n : 0; }
+function countToday() {
+  if (today.d !== dayKey()) today = { d: dayKey(), n: 0 };
+  today.n++; ls.set('today', today);
+  if (today.n === GOAL) {
+    streak = { last: dayKey(), n: streak.last === dayKey(-1) ? streak.n + 1 : streak.last === dayKey() ? streak.n : 1 }; ls.set('streak', streak);
+    setTimeout(() => toast(`خلصت هدف اليوم! 🔥 ${streak.n} ${streak.n === 1 ? 'يوم' : 'أيام'} ورا بعض`), 600);
+  }
+}
 function record(q, ok) {
+  countToday();
   const L = cur().id, k = q.sec + '|' + q.id;
   (stats[L] = stats[L] || {})[k] = ok ? 1 : 0;
   miss[L] = miss[L] || {};
@@ -463,7 +491,8 @@ function renderHome() {
   const recent = Object.entries(chals).filter(([, c]) => c.mine && c.opp).slice(-3).reverse();
   app.innerHTML = `<section class="hero"><div class="in"><div>
 
-    <h1>${pname ? 'هلا ' + esc(pname) + '!' : esc(L.title)}</h1><p>${esc(L.sub)}. فاهم <b style="color:var(--sun)">${total}%</b> من المادة. جاوب، افهم الشرح، وجمّع نقاط.</p>
+    <h1>${pname ? 'هلا ' + esc(pname) + '!' : esc(L.title)}</h1>
+    <div class="goal" title="هدف اليوم: ${GOAL} سؤال"><span>هدف اليوم <b>${Math.min(todayN(), GOAL)}/${GOAL}</b></span><span class="meter"><i style="width:${Math.min(100, 100 * todayN() / GOAL)}%"></i></span><span>${streakN() ? '🔥 ' + streakN() + (streakN() === 1 ? ' يوم' : ' أيام') : 'ابدأ سلسلتك'}</span></div><p>${esc(L.sub)}. فاهم <b style="color:var(--sun)">${total}%</b> من المادة. جاوب، افهم الشرح، وجمّع نقاط.</p>
     <div class="big">
       <button class="b1" data-start="quick"><b>العب</b><span>20 سؤال منوع من كل المادة</span></button>
       <button class="b2" data-go="setup"><b>تحدى صاحبك</b><span>افتح غرفة وعطه الكود</span></button>
@@ -471,9 +500,10 @@ function renderHome() {
       <button class="b4" data-start="miss" ${mcount ? '' : 'disabled'}><b>راجع أخطائك</b><span>${mcount ? mcount + ' سؤال غلطت فيه' : 'ما عندك أخطاء للحين'}</span></button>
     </div></div>${heroArt()}</div></section>
   <main>
+    ${installCard()}
     ${recent.length ? `<h2>آخر تحدياتك</h2><div class="grid">${recent.map(([code, c]) => { const w = c.mine.points > c.opp.points ? 'فزت' : c.mine.points < c.opp.points ? 'خسرت' : 'تعادل'; return `<div class="card mini"><b dir="auto">ضد ${esc(c.opp.name)}</b><span>${w} · ${esc(c.mine.points)} مقابل ${esc(c.opp.points)}</span></div>`; }).join('')}</div>` : ''}
-    <h2 style="margin-top:6px">المادة</h2><div class="chips lessons">${lessons.map(x => `<button class="chip ${x.id === L.id ? 'on' : ''}" data-lesson="${esc(x.id)}" dir="auto">${esc(x.builtIn ? 'English' : x.title)}</button>`).join('')}<button class="chip add" data-go="add">+ أضف ملف</button></div>
-    ${L.builtIn ? '' : `<p class="note">درس أضفته أنت · ${L.sections.reduce((a, s) => a + s.gen().length, 0)} سؤال · <button class="linkbtn" id="delles">احذفه</button></p>`}
+    <h2 style="margin-top:6px">المادة</h2><div class="chips lessons">${lessons.map(x => `<button class="chip ${x.id === L.id ? 'on' : ''}" data-lesson="${esc(x.id)}" dir="auto">${esc(x.builtIn ? 'English' : x.title)}</button>`).join('')}<button class="chip add" id="addnew">+ أضف ملف</button></div>
+    ${L.builtIn ? '' : `<p class="note">درس أضفته أنت · ${L.sections.reduce((a, s) => a + s.gen().length, 0)} سؤال · <button class="linkbtn" id="moreq">زيد أسئلة</button> · <button class="linkbtn" id="delles">احذفه</button></p>`}
     <div class="row" style="margin-top:18px"><button data-start="exam">اختبار شامل (${L.exam.reduce((a, p) => a + p.n, 0)} سؤال)</button><button data-go="learn">${L.builtIn ? 'ملخص القواعد' : 'الملخص'}</button></div><h2>اختار فئة</h2>
     ${Object.entries(groups).map(([g, ss]) => `<h3 class="gh">${GROUPS[g] || g}</h3><div class="grid">${ss.map(s => { const m = Math.round(mastery(s) * 100); return `<button class="sec ${s.top ? 'hl' : ''}" data-sec="${esc(s.id)}"><span class="t en" dir="auto">${esc(s.name)}</span><span class="meter"><i style="width:${m}%"></i></span><span class="m"><span>فاهمه ${m}%</span><span>${m >= 100 ? 'تمام' : 'ابدأ'}</span></span></button>`; }).join('')}</div>`).join('')}
     <p class="note" style="margin-top:20px">كل جولة تدريب تعطيك أول شي الأسئلة اللي ما جاوبتها صح للحين. لين توصل كل الأقسام 100% تكون غطيت كل شي بالملف.</p>
@@ -670,7 +700,10 @@ Rules:
 - Write questions in the same language as the file. If there are English terms, also add questions asking for their Arabic meaning.
 - 3–6 "learn" points per section summarising what to memorise.
 - Check every answer against the file before you reply.`;
+const AI_MORE = `Great. Now give me MORE questions from the same file: cover anything you skipped, plus harder questions on the important parts. Do NOT repeat earlier questions. Reply with ONLY one \`\`\`json code block in exactly the same shape as before (title, sub, sections with name, learn, questions). Use the same section names when the questions belong to an existing section. The CORRECT answer is ALWAYS first in "o".`;
 function renderAdd() {
+  const tgt = addState.more && lessons.find(l => l.id === addState.more);
+  if (tgt) return renderMore(tgt);
   app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">أضف ملف</h2><button data-go="home">رجوع</button></div>
     <div class="card step"><span class="sn">1</span><div><h3>انسخ الرسالة</h3><p>اضغط الزر، وبعدها افتح Claude وحط ملفك (PDF أو صور) والصق الرسالة وأرسلها.</p>
       <div class="row"><button class="primary" id="cpprompt">انسخ الرسالة</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">افتح Claude</a></div>
@@ -681,6 +714,35 @@ function renderAdd() {
       <div class="row" style="margin-top:12px"><button class="primary" id="addles">أضف الدرس</button></div>
       <p class="note" id="am" role="status">${esc(addState.msg || '')}</p></div></div>
   </div></main>`;
+}
+function renderMore(L) {
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1" dir="auto">زيد أسئلة على «${esc(L.title)}»</h2><button data-go="home">رجوع</button></div>
+    <div class="card step"><span class="sn">1</span><div><h3>انسخ الرسالة</h3><p>ارجع لنفس محادثة Claude اللي سويت فيها الدرس، والصق الرسالة. إذا فتحت محادثة جديدة، حط الملف مرة ثانية.</p>
+      <div class="row"><button class="primary" id="cpmore">انسخ الرسالة</button><a class="btn" href="https://claude.ai/recents" target="_blank" rel="noopener">افتح Claude</a></div></div></div>
+    <div class="card step"><span class="sn">2</span><div><h3>الصق الرد</h3><p>الأسئلة الجديدة تنضاف على الدرس، والمكررة تنشال.</p>
+      <textarea id="lx" rows="7" dir="auto" placeholder="الصق الرد هني…"></textarea>
+      <div class="row" style="margin-top:12px"><button class="primary" id="mergeles">زيدها على الدرس</button></div>
+      <p class="note" id="am" role="status"></p></div></div>
+  </div></main>`;
+}
+function mergeLesson() {
+  const am = $('#am'), L = lessons.find(l => l.id === addState.more);
+  try {
+    const add = parseLesson($('#lx').value), d = JSON.parse(JSON.stringify(L.raw));
+    const norm = t => String(t).toLowerCase().replace(/\s+/g, ' ').trim();
+    const seen = new Set(d.sections.flatMap(s => s.questions.map(q => norm(q.q))));
+    let n = 0;
+    add.sections.forEach(ns => {
+      const fresh = ns.questions.filter(q => !seen.has(norm(q.q)) && seen.add(norm(q.q))); n += fresh.length;
+      if (!fresh.length) return;
+      const ex = d.sections.find(s => norm(s.name) === norm(ns.name));
+      if (ex) { ex.questions.push(...fresh); ns.learn.forEach(x => { if (!(ex.learn || []).includes(x)) (ex.learn = ex.learn || []).push(x); }); }
+      else if (d.sections.length < 20) d.sections.push({ ...ns, questions: fresh });
+    });
+    if (!n) throw new Error('كل الأسئلة اللي بالرد موجودة أصلًا بالدرس. اطلب من Claude أسئلة جديدة.');
+    saveLesson(d); addState = { busy: false, msg: '' };
+    toast(`انضاف ${n} سؤال جديد`); view = 'home'; render(); scrollTo(0, 0);
+  } catch (e) { am.textContent = e.message; am.classList.add('bad'); }
 }
 function parseLesson(t) {
   t = String(t || '').replace(/```(?:json)?/gi, '');
@@ -790,6 +852,12 @@ document.addEventListener('click', async e => {
     view = 'invite'; return render();
   }
   if (b.id === 'addles') return addLesson();
+  if (b.id === 'mergeles') return mergeLesson();
+  if (b.id === 'addnew') { addState = { busy: false, msg: '' }; view = 'add'; render(); return scrollTo(0, 0); }
+  if (b.id === 'moreq') { addState = { busy: false, msg: '', more: cur().id }; view = 'add'; render(); return scrollTo(0, 0); }
+  if (b.id === 'cpmore') { try { await navigator.clipboard.writeText(AI_MORE); toast('نسخت الرسالة'); } catch (e) { prompt('انسخ الرسالة:', AI_MORE); } return; }
+  if (b.id === 'install') { if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => ({})); installEvt = null; if (r.outcome === 'accepted') ls.set('installed', 1); render(); } return; }
+  if (b.id === 'noinstall') { ls.set('noinstall', 1); return render(); }
   if (b.id === 'cpprompt') { try { await navigator.clipboard.writeText(AI_PROMPT); toast('نسخت الرسالة، الحين افتح Claude'); } catch (e) { const d = b.closest('.card').querySelector('details'); d.open = true; toast('ما قدرت أنسخ، انسخها بإيدك من تحت'); } return; }
   if (b.id === 'delles') { const L = cur(); if (L.builtIn) return; if (!confirm('تبي تحذف «' + L.title + '»؟')) return; ls.set('mylessons', ls.get('mylessons', []).filter(x => x.id !== L.id)); lessons.splice(lessons.indexOf(L), 1); curId = lessons[0].id; ls.set('lesson', curId); toast('انحذف الدرس'); return render(); }
 });
