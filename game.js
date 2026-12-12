@@ -1,5 +1,5 @@
 {
-const ART_URL = 'https://tahadi-final.vercel.app/';
+const ART_URL = 'https://finals-game.vercel.app/';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 let view = 'home';
