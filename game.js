@@ -668,6 +668,11 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'home') return goHome();
   if (b.id === 'who') { afterName = () => goHome(); view = 'name'; return render(); }
+  if (b.id === 'pts') {
+    if (!ppts) return toast('نقاطك صفر');
+    if (!confirm('تبي تصفّر نقاطك (' + ppts.toLocaleString('en') + ')؟')) return;
+    ppts = 0; ls.set('pts', 0); hdr(); return toast('صفّرت نقاطك');
+  }
   if (b.id === 'snd') { muted = !muted; ls.set('mute', muted); return hdr(); }
   if (b.dataset.go) { if (b.dataset.go === 'home') return goHome(); view = b.dataset.go; if (view === 'learn') learnSec = null; render(); return scrollTo(0, 0); }
   if (b.dataset.lesson) { curId = b.dataset.lesson; ls.set('lesson', curId); return render(); }
