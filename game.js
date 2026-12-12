@@ -93,7 +93,7 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
   let Peer; try { Peer = await loadPeer(); } catch (e) { return reject(e); }
   const hid = 'finalsgame-' + name;
   const peer = host ? new Peer(hid) : new Peer();
-  const state = {}, fns = [], lostFns = [];
+  const state = {}, fns = [], lostFns = [], msgFns = [], kept = {};
   let myId = null, mine = {}, conns = [], hostConn = null, done = false, gone = false;
   const emit = () => fns.forEach(f => { try { f(); } catch (e) {} });
   const lost = () => { if (!gone) lostFns.forEach(f => { try { f(); } catch (e) {} }); };
@@ -106,6 +106,8 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
     },
     peers() { return Object.entries(state).map(([id, p]) => ({ peer: id, sameTab: id === myId, kind: 'viewer', presence: p })); },
     onPeers(fn, onLost) { fns.push(fn); if (onLost) lostFns.push(onLost); },
+    send(m) { if (!host) return; kept[m.k] = m; conns.forEach(c => { if (c.open) c.send({ t: 'msg', m }); }); },
+    onMsg(fn) { msgFns.push(fn); },
     leave() { gone = true; try { peer.destroy(); } catch (e) {} return Promise.resolve(); }
   };
   const fail = e => { if (!done) { done = true; gone = true; try { peer.destroy(); } catch (x) {} reject(e); } };
@@ -114,12 +116,12 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
     if (host) { state[id] = mine; done = true; return resolve(api); }
     hostConn = peer.connect(hid, { reliable: true });
     hostConn.on('open', () => { done = true; state[id] = mine; hostConn.send({ t: 'me', p: mine }); resolve(api); });
-    hostConn.on('data', d => { if (d && d.t === 'all' && d.s) { for (const k in state) delete state[k]; Object.assign(state, d.s); state[id] = mine; emit(); } });
+    hostConn.on('data', d => { if (d && d.t === 'msg' && d.m) { msgFns.forEach(f => { try { f(d.m); } catch (e) {} }); return; } if (d && d.t === 'all' && d.s) { for (const k in state) delete state[k]; Object.assign(state, d.s); state[id] = mine; emit(); } });
     hostConn.on('close', lost); hostConn.on('error', lost);
   });
   if (host) peer.on('connection', c => {
     conns.push(c);
-    c.on('open', () => c.send({ t: 'all', s: state }));
+    c.on('open', () => { c.send({ t: 'all', s: state }); ['qs', 'go'].forEach(k => { if (kept[k]) c.send({ t: 'msg', m: kept[k] }); }); });
     c.on('data', d => { if (d && d.t === 'me' && d.p && typeof d.p === 'object') { state[c.peer] = d.p; broadcast(); emit(); } });
     c.on('close', () => { delete state[c.peer]; conns = conns.filter(x => x !== c); broadcast(); emit(); });
   });
@@ -263,9 +265,10 @@ function answer(k) {
   } else G.streak = 0;
   q.gain = gain; beep(ok);
   record(q, ok);
-  G.answers.push(ok);
+  G.answers[G.i] = ok;
   if (G.opts.live) pres({ i: G.i + 1, pts: G.pts, cor: G.correct, tot: G.qs.length });
   renderQuiz();
+  if (G.opts.live) { liveCheck(); return; }
   if (ok && G.timed) { const at = G.i; autoId = setTimeout(() => { if (view === 'quiz' && G.i === at) next(); }, 1100); }
 }
 function next() { clearTimeout(autoId); G.i++; if (G.i >= G.qs.length) finish(); else { renderQuiz(); scrollTo(0, 0); } }
@@ -305,27 +308,59 @@ async function liveJoin(code, host, cfg) {
   try { live.rm = await R.join(code, host); } catch (e) { if (live && live.code === code) { live.st = 'none'; render(); } return; }
   if (!live || live.code !== code) return;
   live.st = 'ok';
+  if (!host && live.rm.onMsg) live.rm.onMsg(onLiveMsg);
   live.rm.onPeers(onLive, () => { if (live) { live.st = 'lost'; if (view === 'lobby') render(); } });
   pres({ nm: pname || 'لاعب', host, ph: 'lobby', rd: 0, cfg: host ? packCfg(cfg) : null });
   if (view === 'lobby') render();
 }
 function onLive() {
   if (!live) return;
-  if (!live.host) {
-    const h = hostOf();
-    if (h && h.ph === 'play' && h.rd !== live.lastRd && (view === 'lobby' || view === 'result')) {
-      const c = unpackCfg(h.cfg); const L = c && lessonFromTag(c.l);
-      if (c && L) { curId = L.id; live.cfg = c; live.rd = h.rd; return startLive(); }
-    }
-  }
+  if (live.host) liveCheck();
   if (view === 'lobby') render();
-  else if (view === 'quiz' || view === 'result') { const el = $('#race'); if (el) el.innerHTML = raceHTML(); }
+  else if (view === 'quiz' || view === 'result') { const el = $('#race'); if (el) el.innerHTML = raceHTML(); const w = $('#wait'); if (w && !(live.host && live.adv)) w.textContent = waitText(); }
 }
+// host builds the questions once and sends them as they are; everyone moves to the next question together
+const packQ = q => { const o = {}; for (const k in q) if (!['done', 'pick', 'gain'].includes(k)) o[k] = q[k]; return o; };
 function startLive() {
   live.lastRd = live.rd;
   start('chal', { code: live.code + 'r' + live.rd, cfg: live.cfg, live: true });
-  pres({ ph: 'play', rd: live.rd, i: 0, pts: 0, cor: 0, tot: G ? G.qs.length : 0, cfg: live.host ? packCfg(live.cfg) : null });
+  if (!G || !G.opts.live) return;
+  live.rm.send({ k: 'qs', rd: live.rd, qs: G.qs.map(packQ), timed: G.timed, tlim: G.tlim });
+  live.rm.send({ k: 'go', rd: live.rd, i: 0 });
+  pres({ ph: 'play', rd: live.rd, i: 0, pts: 0, cor: 0, tot: G.qs.length, cfg: packCfg(live.cfg) });
 }
+function startFromHost(m) {
+  clearTimeout(autoId); clearInterval(timerId);
+  live.lastRd = live.rd = m.rd;
+  G = { mode: 'chal', opts: { code: live.code + 'r' + m.rd, cfg: live.cfg, live: true }, qs: m.qs.map(q => ({ ...q })), i: 0, pts: 0, streak: 0, best: 0, correct: 0, answers: [], timed: !!m.timed, tlim: +m.tlim || 30 };
+  view = 'quiz'; render(); scrollTo(0, 0);
+  pres({ ph: 'play', rd: m.rd, i: 0, pts: 0, cor: 0, tot: G.qs.length });
+}
+function onLiveMsg(m) {
+  if (!live || live.host || !m) return;
+  if (m.k === 'qs' && Array.isArray(m.qs) && m.qs.length && m.rd !== live.lastRd) return startFromHost(m);
+  if (m.k === 'go' && G && G.opts.live && m.rd === live.rd) goTo(+m.i);
+}
+function goTo(i) {
+  if (!G || i <= G.i) return;
+  clearTimeout(autoId); clearInterval(timerId);
+  for (let j = G.i; j < i && j < G.qs.length; j++) { const q = G.qs[j]; if (!q.done) { q.done = true; q.pick = -1; q.gain = 0; G.answers[j] = false; G.streak = 0; } }
+  if (i >= G.qs.length) return finish();
+  G.i = i; renderQuiz(); scrollTo(0, 0);
+}
+function waitingFor() { return G ? players().filter(p => p.ph === 'play' && p.i <= G.i) : []; }
+function liveCheck() {
+  if (!live || !live.host || !G || !G.opts.live || view !== 'quiz' || live.adv) return;
+  const q = G.qs[G.i]; if (!q || !q.done) return;
+  if (waitingFor().length) { const el = $('#wait'); if (el) el.textContent = waitText(); return; }
+  live.adv = setTimeout(() => {
+    live.adv = null; if (!G || !G.opts.live) return;
+    const i = G.i + 1; live.rm.send({ k: 'go', rd: live.rd, i });
+    if (i >= G.qs.length) finish(); else { G.i = i; renderQuiz(); scrollTo(0, 0); }
+  }, 2200);
+  const el = $('#wait'); if (el) el.textContent = 'كلكم جاوبتوا، السؤال الجاي بعد ثانيتين…';
+}
+function waitText() { const w = waitingFor().filter(p => !p.me); return w.length ? 'بانتظار ' + w.map(p => p.nm).join(' و ') + ' يجاوب…' : 'السؤال الجاي يطلع لكم مع بعض…'; }
 function raceHTML() {
   const ps = players(); if (!ps.length) return '<span class="note">ما في أحد متصل للحين</span>';
   const max = Math.max(100, ...ps.map(p => p.pts));
@@ -360,7 +395,7 @@ function renderLobby() {
   }
   app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">لعب مباشر</p><h1>${live.host ? 'غرفتك جاهزة' : live.st === 'none' || live.st === 'lost' ? 'ما قدرت تدخل' : live.st === 'connecting' ? 'جاري الدخول…' : 'دخلت الغرفة'}</h1>${body}<button class="ghost" data-go="home">طلع</button></div></div></main>`;
 }
-function leaveLive() { if (live && live.rm) live.rm.leave().catch(() => {}); live = null; }
+function leaveLive() { if (live && live.adv) clearTimeout(live.adv); if (live && live.rm) live.rm.leave().catch(() => {}); live = null; }
 
 // ---------- rendering ----------
 function render() {
@@ -422,7 +457,7 @@ function renderQuiz() {
   const q = G.qs[G.i], n = G.qs.length;
   const modeName = { sec: (cur().sections.find(s => s.id === G.opts.sec) || {}).name, exam: 'اختبار شامل', quick: 'جولة سريعة', chal: G.opts.live ? 'لعب مباشر' : G.opts.opp ? 'تحدي ضد ' + G.opts.opp.name : 'تحديك', miss: 'مراجعة الأخطاء' }[G.mode];
   const ok = q.pick === q.ans;
-  const fb = q.done ? `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? 'صح! +' + q.gain : q.pick === -1 ? 'خلص الوقت' : 'غلط'}</b>${!ok ? `الجواب: <span class="en">${esc(q.opts[q.ans].t)}</span>\n` : ''}<span dir="auto">${esc(q.x)}</span></div><div class="row" style="margin-top:12px"><button class="primary" id="nx">${G.i + 1 < n ? 'التالي' : 'النتيجة'}</button>${ok && G.timed ? '<span class="note">ينقلك تلقائي…</span>' : ''}</div>` : '';
+  const fb = q.done ? `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? 'صح! +' + q.gain : q.pick === -1 ? 'خلص الوقت' : 'غلط'}</b>${!ok ? `الجواب: <span class="en">${esc(q.opts[q.ans].t)}</span>\n` : ''}<span dir="auto">${esc(q.x)}</span></div>${G.opts.live ? `<p class="note pulse" id="wait" style="margin-top:12px">${esc(waitText())}</p>` : `<div class="row" style="margin-top:12px"><button class="primary" id="nx">${G.i + 1 < n ? 'التالي' : 'النتيجة'}</button>${ok && G.timed ? '<span class="note">ينقلك تلقائي…</span>' : ''}</div>`}` : '';
   app.innerHTML = `<main><div class="quiz">
     <div class="qtop"><button class="ghost" id="quit">خروج</button><span dir="auto">${esc(modeName || '')}</span><span class="sp"></span>${q.part ? `<span class="en">${esc(q.part)}</span>` : ''}<span>${G.i + 1} / ${n}</span>${G.streak > 1 ? `<span class="hot">سلسلة ${G.streak}</span>` : ''}<b style="color:var(--acc)">${G.pts}</b></div>
     ${G.opts.live ? `<div class="race live" id="race">${raceHTML()}</div>` : ''}
