@@ -136,6 +136,11 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 textarea#lx{width:100%;font-family:ui-monospace,monospace;font-size:13px}
 .goal{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;font-size:14px;opacity:.95}.goal .meter{flex:1;min-width:90px;max-width:220px}.goal b{color:var(--sun)}
 .install{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--sun);margin-bottom:14px}.install>div:first-child{display:grid;gap:2px;flex:1;min-width:200px}.install span{font-size:14px;color:var(--mute)}
+.drop{display:grid;gap:4px;place-items:center;text-align:center;border:2px dashed var(--sun);border-radius:18px;padding:26px 14px;cursor:pointer;background:var(--bg);margin-bottom:12px}.drop input{position:absolute;opacity:0;width:1px;height:1px}.drop b{font-size:17px}.drop span{font-size:13px;color:var(--mute)}.drop.busy{opacity:.6}
+.drop:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+.big1{min-height:52px;font-size:18px;padding:10px 28px}
+details.card.alt summary{cursor:pointer}details.card.alt{margin-top:14px;background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)}
+.note.bad{color:var(--acc);font-weight:600}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:14px}
 .two .go{display:grid;gap:2px;text-align:center;padding:12px}.two .go b{font-family:Lalezar;font-weight:400;font-size:24px}.two .go span{font-size:14px;font-weight:400;opacity:.9}
 .alt{background:var(--sun);color:#3a2a00;border-color:var(--sun)}
@@ -163,7 +168,7 @@ textarea#lx{width:100%;font-family:ui-monospace,monospace;font-size:13px}
   </div>
   <button class="chatbtn" id="chatbtn">الشات <span class="chatn" id="chatn" hidden></span></button>
 </div>
-<script src="data.js?v=20261213a"></script>
-<script src="game.js?v=20261213a"></script>
+<script src="data.js?v=20261213b"></script>
+<script src="game.js?v=20261213b"></script>
 </body>
 </html>

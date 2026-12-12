@@ -701,34 +701,97 @@ Rules:
 - 3–6 "learn" points per section summarising what to memorise.
 - Check every answer against the file before you reply.`;
 const AI_MORE = `Great. Now give me MORE questions from the same file: cover anything you skipped, plus harder questions on the important parts. Do NOT repeat earlier questions. Reply with ONLY one \`\`\`json code block in exactly the same shape as before (title, sub, sections with name, learn, questions). Use the same section names when the questions belong to an existing section. The CORRECT answer is ALWAYS first in "o".`;
+let aiReady = null; // null = unknown, true/false after asking the server
+function checkAI() { if (aiReady !== null) return; fetch('/api/lesson').then(r => r.ok ? r.json() : { ready: false }).then(j => { aiReady = !!j.ready; if (view === 'add') render(); }).catch(() => { aiReady = false; if (view === 'add') render(); }); }
+function pasteBlock(more) {
+  return `<details class="card alt" ${aiReady === false ? 'open' : ''}><summary><b>${aiReady === false ? 'الطريقة الحين: عن طريق Claude' : 'طريقة ثانية: عن طريق Claude'}</b></summary>
+    <p>${more ? 'ارجع لنفس محادثة Claude، والصق الرسالة.' : 'انسخ الرسالة، وافتح Claude وحط ملفك والصقها.'} بعدها انسخ رده والصقه هني.</p>
+    <div class="row"><button id="${more ? 'cpmore' : 'cpprompt'}">انسخ الرسالة</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">افتح Claude</a></div>
+    <textarea id="lx" rows="5" dir="auto" placeholder="الصق رد Claude هني…" style="margin-top:10px"></textarea>
+    <div class="row" style="margin-top:10px"><button class="primary" id="${more ? 'mergeles' : 'addles'}">${more ? 'زيدها على الدرس' : 'أضف الدرس'}</button></div>
+    <p class="note" id="am" role="status"></p></details>`;
+}
+function fileBlock(more) {
+  const busy = addState.busy;
+  return `<div class="card">
+    ${aiReady === false ? `<p class="note bad">هالميزة محتاجة تجهيز مرة وحدة من صاحب اللعبة. لين يخلص، استخدم الطريقة اللي تحت.</p>` : ''}
+    <label class="drop ${busy ? 'busy' : ''}" for="lf"><input id="lf" type="file" multiple accept="application/pdf,image/*,.txt,text/plain" ${busy || aiReady === false ? 'disabled' : ''}>
+      <b id="lfn">${esc(addState.files || (more ? 'حط نفس الملف (PDF أو صور)' : 'اختار ملف المحاضرة (PDF أو صور)'))}</b><span>تقدر تختار أكثر من صورة</span></label>
+    ${more ? '' : '<label for="lt">اسم المادة (اختياري)</label><input id="lt" placeholder="مثال: Biology">'}
+    <div class="row" style="margin-top:12px"><button class="primary big1" id="${more ? 'aimore' : 'aigen'}" ${busy || aiReady === false ? 'disabled' : ''}>${busy ? 'جاري التجهيز…' : more ? 'زيد أسئلة' : 'سوّ الأسئلة'}</button></div>
+    <p class="note ${addState.err ? 'bad' : ''}" id="aim" role="status">${esc(addState.msg || '')}</p></div>`;
+}
 function renderAdd() {
+  checkAI();
   const tgt = addState.more && lessons.find(l => l.id === addState.more);
-  if (tgt) return renderMore(tgt);
-  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">أضف ملف</h2><button data-go="home">رجوع</button></div>
-    <div class="card step"><span class="sn">1</span><div><h3>انسخ الرسالة</h3><p>اضغط الزر، وبعدها افتح Claude وحط ملفك (PDF أو صور) والصق الرسالة وأرسلها.</p>
-      <div class="row"><button class="primary" id="cpprompt">انسخ الرسالة</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">افتح Claude</a></div>
-      <details style="margin-top:10px"><summary class="note">شوف الرسالة</summary><pre class="prompt" dir="ltr">${esc(AI_PROMPT)}</pre></details></div></div>
-    <div class="card step"><span class="sn">2</span><div><h3>الصق رد Claude</h3><p>لما Claude يخلص، اضغط زر النسخ اللي فوق الكود بالرد، وارجع الصقه هني.</p>
-      <textarea id="lx" rows="7" dir="auto" placeholder="الصق الرد هني…"></textarea>
-      <label for="lt">اسم المادة (اختياري)</label><input id="lt" placeholder="مثال: Biology">
-      <div class="row" style="margin-top:12px"><button class="primary" id="addles">أضف الدرس</button></div>
-      <p class="note" id="am" role="status">${esc(addState.msg || '')}</p></div></div>
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1" dir="auto">${tgt ? 'زيد أسئلة على «' + esc(tgt.title) + '»' : 'أضف ملف'}</h2><button data-go="home" ${addState.busy ? 'disabled' : ''}>رجوع</button></div>
+    <p>${tgt ? 'حط نفس ملف المحاضرة، واللعبة تسوي أسئلة جديدة على الأجزاء اللي ما تغطت وتزيدها على الدرس.' : 'حط ملف المحاضرة واضغط «سوّ الأسئلة». اللعبة تقرا الملف وتسوي منه أسئلة وملخص، ومع كل سؤال شرح بالعربي.'}</p>
+    ${fileBlock(!!tgt)}${pasteBlock(!!tgt)}
   </div></main>`;
 }
-function renderMore(L) {
-  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1" dir="auto">زيد أسئلة على «${esc(L.title)}»</h2><button data-go="home">رجوع</button></div>
-    <div class="card step"><span class="sn">1</span><div><h3>انسخ الرسالة</h3><p>ارجع لنفس محادثة Claude اللي سويت فيها الدرس، والصق الرسالة. إذا فتحت محادثة جديدة، حط الملف مرة ثانية.</p>
-      <div class="row"><button class="primary" id="cpmore">انسخ الرسالة</button><a class="btn" href="https://claude.ai/recents" target="_blank" rel="noopener">افتح Claude</a></div></div></div>
-    <div class="card step"><span class="sn">2</span><div><h3>الصق الرد</h3><p>الأسئلة الجديدة تنضاف على الدرس، والمكررة تنشال.</p>
-      <textarea id="lx" rows="7" dir="auto" placeholder="الصق الرد هني…"></textarea>
-      <div class="row" style="margin-top:12px"><button class="primary" id="mergeles">زيدها على الدرس</button></div>
-      <p class="note" id="am" role="status"></p></div></div>
-  </div></main>`;
+const b64 = buf => { let s = '', a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+async function shrinkImage(f) {
+  const img = await createImageBitmap(f); const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
+  return { mime: 'image/jpeg', data: b64(await blob.arrayBuffer()) };
+}
+async function filesPayload(list, say) {
+  const files = [], texts = []; let size = 0;
+  const pdfs = list.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  const pdfBytes = pdfs.reduce((a, f) => a + f.size, 0);
+  for (const f of list) {
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      if (pdfBytes <= 3000000) { const d = b64(await f.arrayBuffer()); files.push({ mime: 'application/pdf', data: d }); size += d.length; }
+      else { say('الملف كبير، أطلع النص منه…'); const t = await pdfText(f); if (t.replace(/\s/g, '').length < 200) throw new Error('الملف كبير وكله صور. صوّر الصفحات المهمة وحطها كصور، أو قسمه ملفين.'); texts.push(t); }
+    } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) {
+      try { const im = await shrinkImage(f); files.push(im); size += im.data.length; } catch (e) { throw new Error('ما قدرت أفتح الصورة «' + f.name + '». جرب صورة JPG أو PNG.'); }
+    } else texts.push(await f.text());
+  }
+  if (size > 4200000) throw new Error('الملفات كبيرة وايد مع بعض. حطها على دفعتين.');
+  return { files, text: texts.join('\n\n') };
+}
+async function aiGenerate(more) {
+  const inp = $('#lf'); let list = inp ? [...inp.files] : [];
+  if (!list.length && aiGenerate.last && addState.files) list = aiGenerate.last;
+  aiGenerate.last = list;
+  if (!list.length) { addState.err = true; addState.msg = 'اختار ملف أول.'; return render(); }
+  const title = (($('#lt') || {}).value || '').trim();
+  const tgt = more && lessons.find(l => l.id === addState.more);
+  addState = { ...addState, busy: true, err: false, msg: 'أجهز الملف…', files: list.map(f => f.name).join('، ') }; render();
+  const say = t => { addState.msg = t; const el = $('#aim'); if (el) el.textContent = t; };
+  const t0 = Date.now(); let tick;
+  try {
+    const pl = await filesPayload(list, say);
+    if (tgt) pl.more = tgt.sections.flatMap(s => s.gen().map(q => '- ' + q.q)).join('\n');
+    tick = setInterval(() => say(`اللعبة تقرا الملف وتسوي الأسئلة… ${Math.round((Date.now() - t0) / 1000)} ثانية (عادة تاخذ دقيقة أو ثنتين، لا تسكر الصفحة)`), 1000);
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 310000);
+    const r = await fetch('/api/lesson', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pl), signal: ctl.signal });
+    clearTimeout(to);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error === 'busy' ? 'وايد ناس يستخدمونها الحين. انطر دقيقة وجرب مرة ثانية.' : j.error === 'nokey' ? 'هالميزة محتاجة تجهيز من صاحب اللعبة.' : j.error === 'cut' ? 'الملف طويل وايد وما خلصت الأسئلة. قسمه على دفعتين، أو استخدم «زيد أسئلة» بعدين.' : r.status === 413 ? 'الملف كبير وايد. قسمه على دفعتين.' : 'ما زبطت هالمرة. جرب مرة ثانية.');
+    const d = parseLesson(JSON.stringify(j));
+    clearInterval(tick);
+    if (tgt) { addState = { busy: false, msg: '', more: tgt.id }; return mergeInto(tgt, d); }
+    if (title) d.title = title.slice(0, 60);
+    d.id = 'L' + Date.now().toString(36); d.by = pname || '';
+    const L = saveLesson(d); curId = L.id; ls.set('lesson', curId); addState = { busy: false, msg: '' };
+    toast(`انضاف «${L.title}»: ${L.sections.reduce((a, s) => a + s.gen().length, 0)} سؤال`);
+    view = 'home'; render(); scrollTo(0, 0);
+  } catch (e) {
+    clearInterval(tick);
+    addState = { ...addState, busy: false, err: true, msg: e.name === 'AbortError' ? 'طولت وايد. جرب ملف أصغر أو على دفعتين.' : (e.message || 'صار خطأ، جرب مرة ثانية.') };
+    if (view === 'add') render();
+  }
 }
 function mergeLesson() {
   const am = $('#am'), L = lessons.find(l => l.id === addState.more);
-  try {
-    const add = parseLesson($('#lx').value), d = JSON.parse(JSON.stringify(L.raw));
+  try { mergeInto(L, parseLesson($('#lx').value)); } catch (e) { am.textContent = e.message; am.classList.add('bad'); }
+}
+function mergeInto(L, add) {
+  {
+    const d = JSON.parse(JSON.stringify(L.raw));
     const norm = t => String(t).toLowerCase().replace(/\s+/g, ' ').trim();
     const seen = new Set(d.sections.flatMap(s => s.questions.map(q => norm(q.q))));
     let n = 0;
@@ -742,7 +805,7 @@ function mergeLesson() {
     if (!n) throw new Error('كل الأسئلة اللي بالرد موجودة أصلًا بالدرس. اطلب من Claude أسئلة جديدة.');
     saveLesson(d); addState = { busy: false, msg: '' };
     toast(`انضاف ${n} سؤال جديد`); view = 'home'; render(); scrollTo(0, 0);
-  } catch (e) { am.textContent = e.message; am.classList.add('bad'); }
+  }
 }
 function parseLesson(t) {
   t = String(t || '').replace(/```(?:json)?/gi, '');
@@ -853,15 +916,20 @@ document.addEventListener('click', async e => {
   }
   if (b.id === 'addles') return addLesson();
   if (b.id === 'mergeles') return mergeLesson();
+  if (b.id === 'aigen') return aiGenerate(false);
+  if (b.id === 'aimore') return aiGenerate(true);
   if (b.id === 'addnew') { addState = { busy: false, msg: '' }; view = 'add'; render(); return scrollTo(0, 0); }
   if (b.id === 'moreq') { addState = { busy: false, msg: '', more: cur().id }; view = 'add'; render(); return scrollTo(0, 0); }
-  if (b.id === 'cpmore') { try { await navigator.clipboard.writeText(AI_MORE); toast('نسخت الرسالة'); } catch (e) { prompt('انسخ الرسالة:', AI_MORE); } return; }
+  if (b.id === 'cpmore') { try { await navigator.clipboard.writeText(AI_MORE); toast('نسخت الرسالة'); } catch (e) { window.prompt('انسخ الرسالة:', AI_MORE); } return; }
   if (b.id === 'install') { if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => ({})); installEvt = null; if (r.outcome === 'accepted') ls.set('installed', 1); render(); } return; }
   if (b.id === 'noinstall') { ls.set('noinstall', 1); return render(); }
-  if (b.id === 'cpprompt') { try { await navigator.clipboard.writeText(AI_PROMPT); toast('نسخت الرسالة، الحين افتح Claude'); } catch (e) { const d = b.closest('.card').querySelector('details'); d.open = true; toast('ما قدرت أنسخ، انسخها بإيدك من تحت'); } return; }
+  if (b.id === 'cpprompt') { try { await navigator.clipboard.writeText(AI_PROMPT); toast('نسخت الرسالة، الحين افتح Claude'); } catch (e) { window.prompt('انسخ الرسالة:', AI_PROMPT); } return; }
   if (b.id === 'delles') { const L = cur(); if (L.builtIn) return; if (!confirm('تبي تحذف «' + L.title + '»؟')) return; ls.set('mylessons', ls.get('mylessons', []).filter(x => x.id !== L.id)); lessons.splice(lessons.indexOf(L), 1); curId = lessons[0].id; ls.set('lesson', curId); toast('انحذف الدرس'); return render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'ncustom') { const v = Math.max(1, Math.min(100, parseInt(e.target.value) || 20)); setup.n = v; saveSetup(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'lf') { aiGenerate.last = [...e.target.files]; const n = [...e.target.files].map(f => f.name).join('، '); addState.files = n; addState.msg = ''; addState.err = false; const el = $('#lfn'); if (el) el.textContent = n || 'اختار ملف'; const m = $('#aim'); if (m) { m.textContent = ''; m.classList.remove('bad'); } }
+});
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'cin') { e.preventDefault(); chatSend(e.target.value); e.target.value = ''; return; }
   if (e.key === 'Enter' && e.target.id === 'rcode') { e.preventDefault(); const btn = $('#joinroom'); if (btn) btn.click(); return; }
