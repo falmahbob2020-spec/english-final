@@ -449,7 +449,7 @@ function renderCode() {
     <div class="card"><p class="note">إذا صاحبك أرسل لك كود بدل الرابط، اكتبه هني.</p><div class="row"><input id="cc" class="en" maxlength="6" placeholder="k7m2pq" style="flex:1;min-width:140px"><button class="primary" id="joinc">العب التحدي</button></div></div></div></main>`;
 }
 function renderName() {
-  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">أهلًا</p><h1>شنو اسمك؟</h1><p>يطلع لأصحابك لما تتحداهم وبلوحة الأبطال.</p>
+  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">أهلًا</p><h1>شنو اسمك؟</h1><p>يطلع لأصحابك لما تتحداهم.</p>
     <input id="nm" maxlength="20" value="${esc(pname)}" placeholder="اسمك" autocomplete="nickname"><button class="primary go" id="savename">تمام</button></div></div></main>`;
   $('#nm').focus();
 }
