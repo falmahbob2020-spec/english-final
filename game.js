@@ -329,7 +329,9 @@ function startLive() {
 function raceHTML() {
   const ps = players(); if (!ps.length) return '<span class="note">ما في أحد متصل للحين</span>';
   const max = Math.max(100, ...ps.map(p => p.pts));
-  return ps.sort((a, b) => b.pts - a.pts).map((p, k) => `<div class="rrow ${p.me ? 'me' : ''}"><span class="rn" dir="auto">${k === 0 && p.pts > 0 ? '1. ' : ''}${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span><span class="meter"><i style="width:${100 * p.pts / max}%"></i></span><span class="rp">${p.pts}</span><span class="note">${p.ph === 'done' ? 'خلص' : p.ph === 'play' ? 'سؤال ' + Math.min(p.i + 1, p.tot || p.i + 1) + (p.tot ? '/' + p.tot : '') : 'ينتظر'}</span></div>`).join('');
+  ps.sort((a, b) => b.pts - a.pts);
+  const lead = ps.length > 1 && ps[0].pts > ps[1].pts;
+  return ps.map((p, k) => `<div class="rrow ${p.me ? 'me' : ''}"><span class="rn" dir="auto">${k === 0 && lead ? '1. ' : ''}${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span><span class="meter"><i style="width:${100 * p.pts / max}%"></i></span><span class="rp">${p.pts}</span><span class="note">${p.ph === 'done' ? 'خلص' : p.ph === 'play' ? 'سؤال ' + Math.min(p.i + 1, p.tot || p.i + 1) + (p.tot ? '/' + p.tot : '') : 'ينتظر'}</span></div>`).join('');
 }
 function liveLink() { return ART_URL + '#m-' + live.code; }
 function renderLobby() {
@@ -343,7 +345,7 @@ function renderLobby() {
   else if (live.host) {
     const msg = `تعال العب ضدي الحين بـ ${cur().title}! افتح الرابط واكتب اسمك، وأبدأ أول ما تدخل:
 ${liveLink()}`;
-    body = `<div class="steps"><span class="${others.length ? 'done' : 'now'}">1. ادز له اللينك</span><span class="${others.length ? 'now' : ''}">2. ينتظر يدخل</span><span>3. اضغط ابدأ</span></div>
+    body = `<div class="steps"><span class="${others.length ? 'done' : 'now'}">1. ادز له اللينك</span><span class="${others.length ? 'done' : ''}">2. ينتظر يدخل</span><span class="${others.length ? 'now' : ''}">3. اضغط ابدأ</span></div>
       <div class="row" style="justify-content:center"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">أرسل بالواتساب</a><button data-copy="${esc(msg)}">انسخ الرابط</button></div>
       <div class="chips" style="justify-content:center">${cfgParts(live.cfg).map(t => `<span class="cfgline" dir="auto">${esc(t)}</span>`).join('')}</div>
       <div class="plist">${ps.map(p => `<span class="pl ${p.me ? 'me' : ''}" dir="auto">${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span>`).join('')}${others.length ? '' : '<span class="pl wait">بانتظار صاحبك…</span>'}</div>
