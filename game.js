@@ -78,7 +78,55 @@ let db = null, sample = null;
   try { if (window.claude && claude.use) db = await claude.use('db'); } catch (e) { db = null; }
   if (db) { loadSharedLessons(); if (view === 'home') render(); }
 })();
-const roomP = (async () => { try { return (window.claude && claude.use) ? await claude.use('room') : null; } catch (e) { return null; } })();
+// live room over PeerJS (free public broker, no accounts). The host is the hub; guests connect to it.
+let peerLibP = null;
+function loadPeer() {
+  return peerLibP = peerLibP || new Promise((res, rej) => {
+    if (window.Peer) return res(window.Peer);
+    const sc = document.createElement('script');
+    sc.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    sc.onload = () => window.Peer ? res(window.Peer) : rej(new Error('peer')); sc.onerror = () => { peerLibP = null; rej(new Error('peer')); };
+    document.head.appendChild(sc);
+  });
+}
+const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve, reject) => {
+  let Peer; try { Peer = await loadPeer(); } catch (e) { return reject(e); }
+  const hid = 'finalsgame-' + name;
+  const peer = host ? new Peer(hid) : new Peer();
+  const state = {}, fns = [], lostFns = [];
+  let myId = null, mine = {}, conns = [], hostConn = null, done = false, gone = false;
+  const emit = () => fns.forEach(f => { try { f(); } catch (e) {} });
+  const lost = () => { if (!gone) lostFns.forEach(f => { try { f(); } catch (e) {} }); };
+  const broadcast = () => conns.forEach(c => { if (c.open) c.send({ t: 'all', s: state }); });
+  const api = {
+    presence(p) {
+      mine = { ...mine, ...p }; if (myId) state[myId] = mine;
+      if (host) broadcast(); else if (hostConn && hostConn.open) hostConn.send({ t: 'me', p: mine });
+      emit(); return Promise.resolve();
+    },
+    peers() { return Object.entries(state).map(([id, p]) => ({ peer: id, sameTab: id === myId, kind: 'viewer', presence: p })); },
+    onPeers(fn, onLost) { fns.push(fn); if (onLost) lostFns.push(onLost); },
+    leave() { gone = true; try { peer.destroy(); } catch (e) {} return Promise.resolve(); }
+  };
+  const fail = e => { if (!done) { done = true; gone = true; try { peer.destroy(); } catch (x) {} reject(e); } };
+  peer.on('open', id => {
+    myId = id;
+    if (host) { state[id] = mine; done = true; return resolve(api); }
+    hostConn = peer.connect(hid, { reliable: true });
+    hostConn.on('open', () => { done = true; state[id] = mine; hostConn.send({ t: 'me', p: mine }); resolve(api); });
+    hostConn.on('data', d => { if (d && d.t === 'all' && d.s) { for (const k in state) delete state[k]; Object.assign(state, d.s); state[id] = mine; emit(); } });
+    hostConn.on('close', lost); hostConn.on('error', lost);
+  });
+  if (host) peer.on('connection', c => {
+    conns.push(c);
+    c.on('open', () => c.send({ t: 'all', s: state }));
+    c.on('data', d => { if (d && d.t === 'me' && d.p && typeof d.p === 'object') { state[c.peer] = d.p; broadcast(); emit(); } });
+    c.on('close', () => { delete state[c.peer]; conns = conns.filter(x => x !== c); broadcast(); emit(); });
+  });
+  peer.on('error', e => { if (!done) fail(e); else if (e && e.type === 'network') lost(); });
+  peer.on('disconnected', () => { if (!gone) try { peer.reconnect(); } catch (e) {} });
+  setTimeout(() => fail(new Error('timeout')), 15000);
+}) });
 (async () => { try { if (window.claude && claude.use) sample = await claude.use('sample'); } catch (e) { sample = null; } if (view === 'add') render(); })();
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]); }
 async function loadSharedLessons() {
@@ -254,7 +302,8 @@ async function liveJoin(code, host, cfg) {
   const R = await Promise.race([roomP, new Promise(r => setTimeout(() => r(null), 20000))]);
   if (!live || live.code !== code) return;
   if (!R) { live.st = 'none'; return render(); }
-  try { live.rm = await R.join('m-' + code); } catch (e) { live.st = 'none'; return render(); }
+  try { live.rm = await R.join(code, host); } catch (e) { if (live && live.code === code) { live.st = 'none'; render(); } return; }
+  if (!live || live.code !== code) return;
   live.st = 'ok';
   live.rm.onPeers(onLive, () => { if (live) { live.st = 'lost'; if (view === 'lobby') render(); } });
   pres({ nm: pname || 'لاعب', host, ph: 'lobby', rd: 0, cfg: host ? packCfg(cfg) : null });
@@ -288,9 +337,11 @@ function renderLobby() {
   const ps = players(), others = ps.filter(p => !p.me), h = hostOf();
   let body;
   if (live.st === 'connecting') body = '<p class="note">جاري الاتصال…</p>';
-  else if (live.st === 'none' || live.st === 'lost') body = `<p>ما قدرت أوصل للعب المباشر. لازم كل واحد يفتح اللعبة من claude.ai وهو مسجل دخول.</p><p class="note">تقدر بدالها تسوي «تحدي يلعبه بوقته»: تلعب أنت وترسل له الرابط.</p><button data-go="setup">تحدي يلعبه بوقته</button>`;
+  else if (live.st === 'none' || live.st === 'lost') body = live.host
+    ? `<p>${live.st === 'lost' ? 'انقطع الاتصال.' : 'ما قدرت أفتح الغرفة.'} تأكد إن النت شغال وجرب مرة ثانية.</p><button class="primary" data-go="setup">جرب مرة ثانية</button>`
+    : `<p>${live.st === 'lost' ? 'انقطع الاتصال بصاحبك.' : 'الغرفة مو مفتوحة الحين.'}</p><p class="note">لازم صاحبك يكون فاتح الغرفة بنفس الوقت. قول له يفتح «العب ضده الحين» ويرسل لك رابط جديد.</p><button class="primary" id="liveretry">جرب مرة ثانية</button>`;
   else if (live.host) {
-    const msg = `تعال العب معي مباشر بالإنجليزي (${cur().title})! ادخل من هالرابط وأنا أبدأ أول ما تدخل:
+    const msg = `تعال العب ضدي الحين بـ ${cur().title}! افتح الرابط واكتب اسمك، وأبدأ أول ما تدخل:
 ${liveLink()}`;
     body = `<div class="steps"><span class="${others.length ? 'done' : 'now'}">1. ادز له اللينك</span><span class="${others.length ? 'now' : ''}">2. ينتظر يدخل</span><span>3. اضغط ابدأ</span></div>
       <div class="row" style="justify-content:center"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">أرسل بالواتساب</a><button data-copy="${esc(msg)}">انسخ الرابط</button></div>
@@ -456,7 +507,10 @@ function renderSetup() {
       <div class="chips">${[[15, '15 ثانية'], [30, '30 ثانية'], [60, 'دقيقة'], [0, 'بدون وقت']].map(([t, l]) => `<button class="chip ${setup.t === t ? 'on' : ''}" data-t="${t}">${l}</button>`).join('')}</div>
       <p class="note">الجواب الصح = 100 نقطة، والأسرع ياخذ بونص لين 50، والسلسلة الصح بونص لين 50.</p>
     </div>
-    <button class="primary go" id="gochal" style="width:100%;margin-top:14px" ${avail ? '' : 'disabled'}>ابدأ (${Math.min(setup.n, avail || setup.n)} سؤال)، وبعدها أرسل له الرابط</button>
+    <div class="two">
+      <button class="primary go" id="golive" ${avail ? '' : 'disabled'}><b>العب ضده الحين</b><span>ترسل له الرابط، يدخل من بيته، وتلعبون بنفس الوقت</span></button>
+      <button class="go alt" id="gochal" ${avail ? '' : 'disabled'}><b>تحدي يلعبه بوقته</b><span>تلعب أنت الحين وهو يلعب متى ما فضى</span></button>
+    </div>
   </div></main>`;
 }
 function saveSetup() { ls.set('setup', setup); renderSetupKeep(); }
@@ -561,6 +615,7 @@ document.addEventListener('click', async e => {
     if (!maskIds(setup.mask).length) return toast('اختار فئة وحدة على الأقل');
     return liveJoin(newCode(), true, { mask: setup.mask, n: setup.n, t: setup.t });
   }
+  if (b.id === 'liveretry') { const c = live && live.code; leaveLive(); return c ? liveJoin(c, false) : goHome(); }
   if (b.id === 'livego' || b.id === 'liveagain') { if (!live) return; live.rd++; return startLive(); }
   if (b.id === 'gochal') {
     if (!setName($('#nm').value)) { toast('اكتب اسمك أول'); return $('#nm').focus(); }
@@ -599,7 +654,7 @@ document.addEventListener('keydown', e => {
 });
 function route() {
   const m = location.hash.match(/^#m-([a-z0-9]{6})$/);
-  if (m) { history.replaceState(null, '', location.pathname); return; }
+  if (m) { if (live && live.code === m[1]) return; leaveLive(); return needName(() => liveJoin(m[1], false)); }
   const h = parseHash();
   if (!h) return;
   clearInterval(timerId); clearTimeout(autoId);
