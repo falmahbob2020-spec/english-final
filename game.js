@@ -1,5 +1,5 @@
 {
-const ART_URL = 'https://falmahbob2020-spec.github.io/english-final/';
+const ART_URL = 'https://english-final.vercel.app/';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 let view = 'home';
