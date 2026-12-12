@@ -52,11 +52,11 @@ function installCard() {
 }
 
 // ---------- lessons ----------
-const lessons = [window.LESSON_ENG];
+const lessons = [window.LESSON_ENG, window.LESSON_CHEM8].filter(Boolean);
 let curId = ls.get('lesson', 'eng-final');
 const cur = () => lessons.find(l => l.id === curId) || lessons[0];
-const lessonTag = L => L.builtIn ? 'e' : L.id;
-const lessonFromTag = t => t === 'e' ? lessons[0] : lessons.find(l => l.id === t);
+const lessonTag = L => L.tag || (L.builtIn ? 'e' : L.id);
+const lessonFromTag = t => !t || t === 'e' ? lessons[0] : lessons.find(l => (l.tag || l.id) === t);
 function customLesson(d) {
   const sections = (d.sections || []).map((s, si) => ({
     id: 'c' + si, name: String(s.name || 'قسم ' + (si + 1)), group: 'custom', learn: (s.learn || []).map(String),
@@ -218,7 +218,8 @@ function unpackName(t) {
 }
 function chalLink(kind, code, res) {
   const c = cfgOf(code) || DEF_CFG();
-  return ART_URL + '#' + kind + code + b36(res.pct, 2) + b36(res.points, 3) + b36(c.mask, 5) + b36(c.n, 2) + b36(c.t, 2) + packName(pname);
+  const tg = lessonTag(cur());
+  return ART_URL + '#' + kind + code + b36(res.pct, 2) + b36(res.points, 3) + b36(c.mask, 5) + b36(c.n, 2) + b36(c.t, 2) + packName(pname) + (tg !== 'e' ? '_' + tg : '');
 }
 function cfgText(c) { return cfgParts(c).join(' · '); }
 function cfgParts(c) {
@@ -229,8 +230,8 @@ function cfgParts(c) {
 }
 function parseHash() {
   const h = location.hash;
-  let m = h.match(/^#([cr])([a-z0-9]{6})([a-z0-9]{2})([a-z0-9]{3})([a-z0-9]{5})([a-z0-9]{2})([a-z0-9]{2})([a-z0-9]*)$/);
-  if (m) return { kind: m[1], code: m[2], opp: { pct: parseInt(m[3], 36), points: parseInt(m[4], 36), name: unpackName(m[8]) || 'صاحبك' }, tag: 'e', cfg: { mask: parseInt(m[5], 36), n: Math.min(100, Math.max(1, parseInt(m[6], 36))), t: parseInt(m[7], 36) } };
+  let m = h.match(/^#([cr])([a-z0-9]{6})([a-z0-9]{2})([a-z0-9]{3})([a-z0-9]{5})([a-z0-9]{2})([a-z0-9]{2})([a-z0-9]*)(?:_([a-z0-9]{1,12}))?$/);
+  if (m) return { kind: m[1], code: m[2], opp: { pct: parseInt(m[3], 36), points: parseInt(m[4], 36), name: unpackName(m[8]) || 'صاحبك' }, tag: m[9] || 'e', cfg: { mask: parseInt(m[5], 36), n: Math.min(100, Math.max(1, parseInt(m[6], 36))), t: parseInt(m[7], 36) } };
   m = h.match(/^#([cr])-([a-z0-9]{6})-(\d{1,3})-(\d{1,6})-([0-9a-f]{0,120})-([A-Za-z0-9]+)(?:-([0-9a-z]{1,12})-(\d{1,3})-(\d{1,3}))?$/);
   if (m) return { kind: m[1], code: m[2], opp: { pct: +m[3], points: +m[4], name: fromHex(m[5]) || 'صاحبك' }, tag: m[6], cfg: m[7] ? { mask: parseInt(m[7], 36), n: Math.min(100, Math.max(1, +m[8])), t: +m[9] } : null };
   m = h.match(/^#c-([a-z0-9]{6})$/);
@@ -478,7 +479,7 @@ function render() {
   const f = { home: renderHome, quiz: renderQuiz, result: renderResult, learn: renderLearn, code: renderCode, board: renderBoard, add: renderAdd, name: renderName, invite: renderInvite, reply: renderReply, setup: renderSetup, lobby: renderLobby, join: renderJoin }[view] || renderHome;
   f();
 }
-const GROUPS = { grammar: 'القواعد', exam: 'أقسام الامتحان', vocab: 'الكلمات', custom: 'الأقسام' };
+const GROUPS = { grammar: 'القواعد', exam: 'أقسام الامتحان', vocab: 'الكلمات', custom: 'الأقسام', gas1: 'المفاهيم', gas2: 'القوانين' };
 function heroArt() {
   return `<svg viewBox="0 0 320 220" aria-hidden="true"><rect x="20" y="30" width="280" height="170" rx="26" fill="#0f4a4b"/><path d="M160 178 C92 132 70 104 70 78 C70 56 88 40 110 40 C132 40 148 54 160 70 C172 54 188 40 210 40 C232 40 250 56 250 78 C250 104 228 132 160 178Z" fill="#ff5d5d"/><path d="M40 112 H110 L124 84 L140 142 L156 98 L168 120 H280" fill="none" stroke="#ffc83d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><g font-family="Lalezar" font-size="22" fill="#fff"><text x="34" y="28">A+</text><text x="262" y="214">100%</text></g><circle cx="270" cy="40" r="16" fill="#ffc83d"/><path d="M262 40 l6 6 l11 -12" stroke="#3a2a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
 }
@@ -502,9 +503,9 @@ function renderHome() {
   <main>
     ${installCard()}
     ${recent.length ? `<h2>آخر تحدياتك</h2><div class="grid">${recent.map(([code, c]) => { const w = c.mine.points > c.opp.points ? 'فزت' : c.mine.points < c.opp.points ? 'خسرت' : 'تعادل'; return `<div class="card mini"><b dir="auto">ضد ${esc(c.opp.name)}</b><span>${w} · ${esc(c.mine.points)} مقابل ${esc(c.opp.points)}</span></div>`; }).join('')}</div>` : ''}
-    <h2 style="margin-top:6px">المادة</h2><div class="chips lessons">${lessons.map(x => `<button class="chip ${x.id === L.id ? 'on' : ''}" data-lesson="${esc(x.id)}" dir="auto">${esc(x.builtIn ? 'English' : x.title)}</button>`).join('')}<button class="chip add" id="addnew">+ أضف ملف</button></div>
+    <h2 style="margin-top:6px">المادة</h2><div class="chips lessons">${lessons.map(x => `<button class="chip ${x.id === L.id ? 'on' : ''}" data-lesson="${esc(x.id)}" dir="auto">${esc(x.short || (x.builtIn ? 'English' : x.title))}</button>`).join('')}<button class="chip add" id="addnew">+ أضف ملف</button></div>
     ${L.builtIn ? '' : `<p class="note">درس أضفته أنت · ${L.sections.reduce((a, s) => a + s.gen().length, 0)} سؤال · <button class="linkbtn" id="moreq">زيد أسئلة</button> · <button class="linkbtn" id="delles">احذفه</button></p>`}
-    <div class="row" style="margin-top:18px"><button data-start="exam">اختبار شامل (${L.exam.reduce((a, p) => a + p.n, 0)} سؤال)</button><button data-go="learn">${L.builtIn ? 'ملخص القواعد' : 'الملخص'}</button></div><h2>اختار فئة</h2>
+    <div class="row" style="margin-top:18px"><button data-start="exam">اختبار شامل (${L.exam.reduce((a, p) => a + p.n, 0)} سؤال)</button><button data-go="learn">${L.learnLabel || (L.builtIn ? 'ملخص القواعد' : 'الملخص')}</button></div><h2>اختار فئة</h2>
     ${Object.entries(groups).map(([g, ss]) => `<h3 class="gh">${GROUPS[g] || g}</h3><div class="grid">${ss.map(s => { const m = Math.round(mastery(s) * 100); return `<button class="sec ${s.top ? 'hl' : ''}" data-sec="${esc(s.id)}"><span class="t en" dir="auto">${esc(s.name)}</span><span class="meter"><i style="width:${m}%"></i></span><span class="m"><span>فاهمه ${m}%</span><span>${m >= 100 ? 'تمام' : 'ابدأ'}</span></span></button>`; }).join('')}</div>`).join('')}
     <p class="note" style="margin-top:20px">كل جولة تدريب تعطيك أول شي الأسئلة اللي ما جاوبتها صح للحين. لين توصل كل الأقسام 100% تكون غطيت كل شي بالملف.</p>
   </main>`;
