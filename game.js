@@ -93,7 +93,7 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
   let Peer; try { Peer = await loadPeer(); } catch (e) { return reject(e); }
   const hid = 'finalsgame-' + name;
   const peer = host ? new Peer(hid) : new Peer();
-  const state = {}, fns = [], lostFns = [], msgFns = [], kept = {};
+  const state = {}, fns = [], lostFns = [], msgFns = [], kept = {}, chatLog = [];
   let myId = null, mine = {}, conns = [], hostConn = null, done = false, gone = false;
   const emit = () => fns.forEach(f => { try { f(); } catch (e) {} });
   const lost = () => { if (!gone) lostFns.forEach(f => { try { f(); } catch (e) {} }); };
@@ -106,9 +106,20 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
     },
     peers() { return Object.entries(state).map(([id, p]) => ({ peer: id, sameTab: id === myId, kind: 'viewer', presence: p })); },
     onPeers(fn, onLost) { fns.push(fn); if (onLost) lostFns.push(onLost); },
+    get id() { return myId; },
+    chat(text) {
+      text = String(text || '').trim().slice(0, 200); if (!text) return;
+      if (host) hostChat(myId, text); else if (hostConn && hostConn.open) hostConn.send({ t: 'chat', text });
+    },
     send(m) { if (!host) return; kept[m.k] = m; conns.forEach(c => { if (c.open) c.send({ t: 'msg', m }); }); },
     onMsg(fn) { msgFns.push(fn); },
     leave() { gone = true; try { peer.destroy(); } catch (e) {} return Promise.resolve(); }
+  };
+  const hostChat = (from, text) => {
+    const m = { k: 'chat', nm: String((state[from] && state[from].nm) || 'لاعب').slice(0, 20), text: String(text).slice(0, 200), from, at: Date.now() };
+    chatLog.push(m); if (chatLog.length > 40) chatLog.shift();
+    conns.forEach(c => { if (c.open) c.send({ t: 'msg', m }); });
+    msgFns.forEach(f => { try { f(m); } catch (e) {} });
   };
   const fail = e => { if (!done) { done = true; gone = true; try { peer.destroy(); } catch (x) {} reject(e); } };
   peer.on('open', id => {
@@ -121,8 +132,8 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
   });
   if (host) peer.on('connection', c => {
     conns.push(c);
-    c.on('open', () => { c.send({ t: 'all', s: state }); ['qs', 'go'].forEach(k => { if (kept[k]) c.send({ t: 'msg', m: kept[k] }); }); });
-    c.on('data', d => { if (d && d.t === 'me' && d.p && typeof d.p === 'object') { state[c.peer] = d.p; broadcast(); emit(); } });
+    c.on('open', () => { c.send({ t: 'all', s: state }); ['qs', 'go'].forEach(k => { if (kept[k]) c.send({ t: 'msg', m: kept[k] }); }); if (chatLog.length) c.send({ t: 'msg', m: { k: 'chatlog', list: chatLog } }); });
+    c.on('data', d => { if (d && d.t === 'chat' && typeof d.text === 'string') return hostChat(c.peer, d.text); if (d && d.t === 'me' && d.p && typeof d.p === 'object') { state[c.peer] = d.p; broadcast(); emit(); } });
     c.on('close', () => { delete state[c.peer]; conns = conns.filter(x => x !== c); broadcast(); emit(); });
   });
   peer.on('error', e => { if (!done) fail(e); else if (e && e.type === 'network') lost(); });
@@ -308,7 +319,8 @@ async function liveJoin(code, host, cfg) {
   try { live.rm = await R.join(code, host); } catch (e) { if (live && live.code === code) { live.st = 'none'; render(); } return; }
   if (!live || live.code !== code) return;
   live.st = 'ok';
-  if (!host && live.rm.onMsg) live.rm.onMsg(onLiveMsg);
+  chatLog = []; chatUnread = 0; chatOpen = false; chatRender();
+  if (live.rm.onMsg) live.rm.onMsg(onLiveMsg);
   live.rm.onPeers(onLive, () => { if (live) { live.st = 'lost'; if (view === 'lobby') render(); } });
   pres({ nm: pname || 'لاعب', host, ph: 'lobby', rd: 0, cfg: host ? packCfg(cfg) : null });
   if (view === 'lobby') render();
@@ -322,7 +334,7 @@ function onLive() {
 // host builds the questions once and sends them as they are; everyone moves to the next question together
 const packQ = q => { const o = {}; for (const k in q) if (!['done', 'pick', 'gain'].includes(k)) o[k] = q[k]; return o; };
 function startLive() {
-  live.lastRd = live.rd;
+  live.lastRd = live.rd; chatOpen = false;
   start('chal', { code: live.code + 'r' + live.rd, cfg: live.cfg, live: true });
   if (!G || !G.opts.live) return;
   live.rm.send({ k: 'qs', rd: live.rd, qs: G.qs.map(packQ), timed: G.timed, tlim: G.tlim });
@@ -333,11 +345,14 @@ function startFromHost(m) {
   clearTimeout(autoId); clearInterval(timerId);
   live.lastRd = live.rd = m.rd;
   G = { mode: 'chal', opts: { code: live.code + 'r' + m.rd, cfg: live.cfg, live: true }, qs: m.qs.map(q => ({ ...q })), i: 0, pts: 0, streak: 0, best: 0, correct: 0, answers: [], timed: !!m.timed, tlim: +m.tlim || 30 };
-  view = 'quiz'; render(); scrollTo(0, 0);
+  chatOpen = false; view = 'quiz'; render(); scrollTo(0, 0);
   pres({ ph: 'play', rd: m.rd, i: 0, pts: 0, cor: 0, tot: G.qs.length });
 }
 function onLiveMsg(m) {
-  if (!live || live.host || !m) return;
+  if (!live || !m) return;
+  if (m.k === 'chat') return onChat(m);
+  if (m.k === 'chatlog' && Array.isArray(m.list)) { chatLog = m.list.slice(-40).map(x => ({ nm: String(x.nm || ''), text: String(x.text || ''), me: x.from === live.rm.id })); return chatRender(); }
+  if (live.host) return;
   if (m.k === 'qs' && Array.isArray(m.qs) && m.qs.length && m.rd !== live.lastRd) return startFromHost(m);
   if (m.k === 'go' && G && G.opts.live && m.rd === live.rd) goTo(+m.i);
 }
@@ -395,10 +410,35 @@ function renderLobby() {
   }
   app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">لعب مباشر</p><h1>${live.host ? 'غرفتك جاهزة' : live.st === 'none' || live.st === 'lost' ? 'ما قدرت تدخل' : live.st === 'connecting' ? 'جاري الدخول…' : 'دخلت الغرفة'}</h1>${body}<button class="ghost" data-go="home">طلع</button></div></div></main>`;
 }
-function leaveLive() { if (live && live.adv) clearTimeout(live.adv); if (live && live.rm) live.rm.leave().catch(() => {}); live = null; }
+function leaveLive() { setTimeout(chatShow, 0); if (live && live.adv) clearTimeout(live.adv); if (live && live.rm) live.rm.leave().catch(() => {}); live = null; }
+
+// ---------- live chat ----------
+let chatLog = [], chatOpen = false, chatUnread = 0;
+const QUICK = ['يلا!', 'صعبة هذي', 'سهلة 😎', 'حظ أوفر', 'أحسنت 👏', 'جولة ثانية؟'];
+function chatShow() {
+  const el = $('#chat'); if (!el) return;
+  const on = !!(live && live.st === 'ok' && (view === 'lobby' || view === 'quiz' || view === 'result'));
+  el.hidden = !on; if (!on) return;
+  const n = $('#chatn'); n.textContent = chatUnread; n.hidden = !chatUnread;
+  $('#chatp').hidden = !chatOpen;
+}
+function chatRender() {
+  const lg = $('#clog'); if (!lg) return;
+  lg.innerHTML = chatLog.length ? chatLog.map(m => `<div class="cm ${m.me ? 'me' : ''}"><b dir="auto">${esc(m.me ? 'أنت' : m.nm)}</b><span dir="auto">${esc(m.text)}</span></div>`).join('') : '<p class="note">قولوا شي لبعض…</p>';
+  lg.scrollTop = lg.scrollHeight;
+}
+function onChat(m) {
+  const mine = live && live.rm && m.from === live.rm.id;
+  chatLog.push({ nm: String(m.nm || ''), text: String(m.text || ''), me: mine }); if (chatLog.length > 40) chatLog.shift();
+  chatRender();
+  if (!chatOpen && !mine) { chatUnread++; const pk = $('#chatpeek'); if (pk) { pk.textContent = m.nm + ': ' + m.text; pk.classList.add('on'); clearTimeout(onChat.t); onChat.t = setTimeout(() => pk.classList.remove('on'), 3500); } }
+  chatShow();
+}
+function chatSend(t) { if (live && live.rm && live.rm.chat) live.rm.chat(t); }
 
 // ---------- rendering ----------
 function render() {
+  setTimeout(chatShow, 0);
   hdr(); clearInterval(timerId);
   const f = { home: renderHome, quiz: renderQuiz, result: renderResult, learn: renderLearn, code: renderCode, board: renderBoard, add: renderAdd, name: renderName, invite: renderInvite, reply: renderReply, setup: renderSetup, lobby: renderLobby, join: renderJoin }[view] || renderHome;
   f();
@@ -665,7 +705,12 @@ function goHome() { leaveLive(); view = 'home'; if (location.hash) history.repla
 
 // ---------- events ----------
 document.addEventListener('click', async e => {
+  if (chatOpen && !e.target.closest('#chat')) { chatOpen = false; chatShow(); }
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'chatx') { chatOpen = false; return chatShow(); }
+  if (b.id === 'chatbtn') { chatOpen = !chatOpen; if (chatOpen) { chatUnread = 0; chatRender(); setTimeout(() => { const i = $('#cin'); if (i && matchMedia('(pointer:fine)').matches) i.focus(); }, 30); } return chatShow(); }
+  if (b.dataset.say) return chatSend(b.dataset.say);
+  if (b.id === 'csend') { const i = $('#cin'); chatSend(i.value); i.value = ''; return i.focus(); }
   if (b.id === 'home') return goHome();
   if (b.id === 'who') { afterName = () => goHome(); view = 'name'; return render(); }
   if (b.id === 'pts') {
@@ -722,10 +767,12 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', e => { if (e.target.id === 'ncustom') { const v = Math.max(1, Math.min(100, parseInt(e.target.value) || 20)); setup.n = v; saveSetup(); } });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'cin') { e.preventDefault(); chatSend(e.target.value); e.target.value = ''; return; }
+  if (e.key === 'Enter' && e.target.id === 'rcode') { e.preventDefault(); const btn = $('#joinroom'); if (btn) btn.click(); return; }
   if (e.key === 'Enter' && e.target.id === 'nm') { e.preventDefault(); const btn = $('#accept') || $('#savename'); if (btn) btn.click(); return; }
   if (view !== 'quiz' || !G || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const q = G.qs[G.i];
-  if (q.done && e.key === 'Enter') { e.preventDefault(); return next(); }
+  if (q.done && e.key === 'Enter') { e.preventDefault(); if (!G.opts.live) next(); return; }
   if (!q.done) { const k = '12345'.indexOf(e.key) >= 0 ? '12345'.indexOf(e.key) : 'abcde'.indexOf(e.key.toLowerCase()); if (k >= 0 && k < q.opts.length) answer(k); }
 });
 function route() {

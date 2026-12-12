@@ -105,6 +105,23 @@ tr.me td{background:var(--okbg)}
 .bigcode{display:grid;gap:4px;justify-items:center;background:var(--bg);border:2px dashed var(--sun);border-radius:16px;padding:12px;margin:8px 0 14px}
 .bigcode>b{font-family:Rubik,sans-serif;font-size:48px;letter-spacing:10px;line-height:1.1;color:var(--ink)}
 .codein{font-size:40px;text-align:center;letter-spacing:12px;font-weight:700;width:100%;padding:10px}
+.chatbtn{position:fixed;left:14px;bottom:14px;z-index:40;background:var(--deep);color:#fff;border:2px solid var(--sun);border-radius:99px;padding:10px 18px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.chatn{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:99px;background:var(--acc);color:#fff;font-size:13px;margin-inline-start:6px;padding:0 6px}
+.chatn[hidden]{display:none}
+.chead{display:flex;justify-content:space-between;align-items:center}.chead button{min-height:32px;padding:2px 12px}
+.chatp{position:fixed;left:14px;bottom:70px;z-index:40;width:min(360px,calc(100vw - 28px));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:grid;gap:8px}
+.chatp[hidden]{display:none}
+.clog{max-height:min(24vh,220px);overflow:auto;display:grid;gap:6px;padding:2px}
+.cm{background:var(--bg);border-radius:12px;padding:6px 10px;display:grid;gap:1px;justify-self:start;max-width:85%}
+.cm.me{justify-self:end;background:var(--okbg)}
+.cm b{font-size:12px;color:var(--mute)}
+.quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.quick button{flex:0 0 auto;width:auto;white-space:nowrap;border-radius:99px;min-height:34px;padding:4px 12px;font-size:14px}
+.cin{display:flex;gap:6px}.cin input{flex:1;min-width:0}
+.chatpeek{position:fixed;left:14px;bottom:70px;z-index:39;max-width:min(320px,calc(100vw - 28px));background:var(--sun);color:#1a1a1a;border-radius:14px;padding:8px 12px;font-weight:600;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+.chatpeek.on{opacity:1;transform:none}
+#chat[hidden]{display:none}
+main{padding-bottom:80px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:14px}
 .two .go{display:grid;gap:2px;text-align:center;padding:12px}.two .go b{font-family:Lalezar;font-weight:400;font-size:24px}.two .go span{font-size:14px;font-weight:400;opacity:.9}
 .alt{background:var(--sun);color:#3a2a00;border-color:var(--sun)}
@@ -122,7 +139,17 @@ tr.me td{background:var(--okbg)}
 <header><div class="bar"><button class="logo" id="home" dir="ltr">Finals Game</button><span class="sp"></span><button class="pill" id="snd">الصوت</button><button class="pill" id="who" title="غيّر اسمك"><span id="pname">ضيف</span></button><button class="pill" id="pts" title="صفّر نقاطك">نقاطك <b id="ppts">0</b></button></div></header>
 <div id="app"><main><p>جاري التحميل…</p></main></div>
 <div class="toast" id="toast"></div>
-<script src="data.js?v=20261212c"></script>
-<script src="game.js?v=20261212c"></script>
+<div id="chat" hidden>
+  <div class="chatpeek" id="chatpeek" dir="auto"></div>
+  <div class="chatp" id="chatp" hidden>
+    <div class="chead"><b>الشات</b><button class="ghost" id="chatx" aria-label="سكّر الشات">سكّر</button></div>
+    <div class="clog" id="clog"></div>
+    <div class="quick"><button data-say="يلا!">يلا!</button><button data-say="صعبة هذي">صعبة هذي</button><button data-say="سهلة 😎">سهلة 😎</button><button data-say="حظ أوفر">حظ أوفر</button><button data-say="أحسنت 👏">أحسنت 👏</button><button data-say="جولة ثانية؟">جولة ثانية؟</button></div>
+    <div class="cin"><input id="cin" maxlength="200" placeholder="اكتب رسالة…" autocomplete="off" enterkeyhint="send"><button class="primary" id="csend">أرسل</button></div>
+  </div>
+  <button class="chatbtn" id="chatbtn">الشات <span class="chatn" id="chatn" hidden></span></button>
+</div>
+<script src="data.js?v=20261212d"></script>
+<script src="game.js?v=20261212d"></script>
 </body>
 </html>
