@@ -1,0 +1,596 @@
+{
+const ART_URL = 'https://falmahbob2020-spec.github.io/english-final/';
+const $ = s => document.querySelector(s);
+const app = $('#app');
+let view = 'home';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem('eg-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('eg-' + k, JSON.stringify(v)); } catch (e) {} }
+};
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function shuffle(a, r) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const LETTERS = 'abcdefghijkmnpqrstuvwxyz23456789';
+const newCode = () => Array.from({ length: 6 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+const toHex = s => Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2, '0')).join('');
+const fromHex = h => { try { return new TextDecoder().decode(new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)))); } catch (e) { return ''; } };
+
+// ---------- sound ----------
+let muted = ls.get('mute', false), actx = null;
+function beep(ok) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(ok ? 660 : 220, t); if (ok) o.frequency.setValueAtTime(880, t + 0.08);
+    g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.26);
+  } catch (e) {}
+}
+
+// ---------- player ----------
+let pid = ls.get('pid', null); if (!pid) { pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ls.set('pid', pid); }
+let pname = ls.get('name', '');
+let ppts = ls.get('pts', 0);
+function hdr() { $('#pname').textContent = pname || 'اكتب اسمك'; $('#ppts').textContent = ppts.toLocaleString('en'); $('#snd').textContent = muted ? 'الصوت: طافي' : 'الصوت: شغال'; }
+function setName(v) { pname = String(v || '').trim().slice(0, 20); ls.set('name', pname); hdr(); return !!pname; }
+
+// ---------- lessons ----------
+const lessons = [window.LESSON_ENG];
+let curId = ls.get('lesson', 'eng-final');
+const cur = () => lessons.find(l => l.id === curId) || lessons[0];
+const lessonTag = L => L.builtIn ? 'e' : L.id;
+const lessonFromTag = t => t === 'e' ? lessons[0] : lessons.find(l => l.id === t);
+function customLesson(d) {
+  const sections = (d.sections || []).map((s, si) => ({
+    id: 'c' + si, name: String(s.name || 'قسم ' + (si + 1)), group: 'custom', learn: (s.learn || []).map(String),
+    gen: () => (s.questions || []).map((q, qi) => ({ id: 'c' + si + 'q' + qi, q: String(q.q || ''), o: (q.o || []).map(String), a: 0, x: String(q.x || '') })).filter(q => q.q && q.o.length >= 2)
+  }));
+  const ids = sections.map(s => s.id);
+  return { id: d.id, title: String(d.title || 'درس'), sub: String(d.sub || ''), by: String(d.by || ''), sections, exam: [{ from: ids, n: 30, label: 'الكل' }] };
+}
+ls.get('mylessons', []).forEach(d => { try { lessons.push(customLesson(d)); } catch (e) {} });
+
+// ---------- stats ----------
+let stats = ls.get('stats', {});
+let miss = ls.get('miss', {});
+let chals = ls.get('chals', {}); // code -> {mine:{pct,points,correct,total}, opp:{name,pct,points}, role}
+function record(q, ok) {
+  const L = cur().id, k = q.sec + '|' + q.id;
+  (stats[L] = stats[L] || {})[k] = ok ? 1 : 0;
+  miss[L] = miss[L] || {};
+  if (ok) delete miss[L][k]; else miss[L][k] = { id: q.id, sec: q.sec, q: q.q, o: q.o, a: q.a, fixed: q.fixed, x: q.x, ctx: q.ctx || null, sent: q.sent || null };
+  ls.set('stats', stats); ls.set('miss', miss);
+}
+const secTotals = {};
+function mastery(sec) {
+  const L = cur().id, st = stats[L] || {}, key = L + sec.id;
+  if (!secTotals[key]) secTotals[key] = sec.gen(rng(1)).length || 1;
+  let n = 0; for (const k in st) if (k.startsWith(sec.id + '|') && st[k]) n++;
+  return Math.min(1, n / secTotals[key]);
+}
+
+// ---------- db / sample ----------
+let db = null, sample = null;
+(async () => {
+  try { if (window.claude && claude.use) db = await claude.use('db'); } catch (e) { db = null; }
+  if (db) { loadSharedLessons(); if (view === 'home') render(); }
+})();
+const roomP = (async () => { try { return (window.claude && claude.use) ? await claude.use('room') : null; } catch (e) { return null; } })();
+(async () => { try { if (window.claude && claude.use) sample = await claude.use('sample'); } catch (e) { sample = null; } if (view === 'add') render(); })();
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]); }
+async function loadSharedLessons() {
+  try {
+    const snap = await withTimeout(db.collection('lessons').get(), 10000);
+    snap.docs.forEach(d => { const v = d.data(); if (!lessons.find(l => l.id === d.id)) { try { const L = customLesson({ ...JSON.parse(v.json || '{}'), id: d.id, by: v.by }); if (L.sections.length) lessons.push(L); } catch (e) {} } });
+    if (view === 'home') render();
+  } catch (e) {}
+}
+async function saveScore(res) {
+  if (!db) return;
+  try {
+    const ref = db.doc('players/' + pid);
+    const old = await withTimeout(ref.get(), 10000);
+    const o = old.exists ? old.data() : {};
+    await ref.set({ name: pname || 'ضيف', total: (o.total || 0) + res.points, best: Math.max(o.best || 0, res.pct), games: (o.games || 0) + 1, at: Date.now() });
+  } catch (e) {}
+  if (res.code) {
+    try {
+      const ref = db.doc('challenges/' + res.code + '/scores/' + pid);
+      const old = await withTimeout(ref.get(), 10000);
+      if (!old.exists || (old.data().points || 0) < res.points) await ref.set({ name: pname || 'ضيف', points: res.points, correct: res.correct, total: res.total, at: Date.now() });
+    } catch (e) {}
+  }
+}
+
+// ---------- challenge links ----------
+// #c-CODE-PCT-POINTS-NAMEHEX-LESSON   (invite)   #r-...  (reply with the friend's result)
+const DEF_CFG = () => ({ mask: allMask(), n: 20, t: 30 });
+const allMask = () => (2 ** cur().sections.length - 1);
+const maskIds = m => cur().sections.filter((s, i) => m & (2 ** i)).map(s => s.id);
+function cfgOf(code) { return (chals[code] && chals[code].cfg) || (G && G.opts.cfg) || null; }
+function chalLink(kind, code, res) {
+  const parts = [kind, code, res.pct, res.points, toHex(pname || 'صاحبك'), lessonTag(cur())];
+  const c = cfgOf(code); if (c) parts.push(c.mask.toString(36), c.n, c.t);
+  return ART_URL + '#' + parts.join('-');
+}
+function cfgText(c) { return cfgParts(c).join(' · '); }
+function cfgParts(c) {
+  if (!c) return ['20 سؤال منوع'];
+  const ids = maskIds(c.mask), names = cur().sections.filter(s => ids.includes(s.id)).map(s => s.name);
+  const cats = ids.length === cur().sections.length ? 'كل الفئات' : names.length <= 3 ? names.join('، ') : names.length + ' فئات';
+  return [`${c.n} سؤال`, cats, c.t ? `${c.t} ثانية لكل سؤال` : 'بدون وقت'];
+}
+function parseHash() {
+  const h = location.hash;
+  let m = h.match(/^#([cr])-([a-z0-9]{6})-(\d{1,3})-(\d{1,6})-([0-9a-f]{0,120})-([A-Za-z0-9]+)(?:-([0-9a-z]{1,12})-(\d{1,3})-(\d{1,3}))?$/);
+  if (m) return { kind: m[1], code: m[2], opp: { pct: +m[3], points: +m[4], name: fromHex(m[5]) || 'صاحبك' }, tag: m[6], cfg: m[7] ? { mask: parseInt(m[7], 36), n: Math.min(100, Math.max(1, +m[8])), t: +m[9] } : null };
+  m = h.match(/^#c-([a-z0-9]{6})$/);
+  if (m) return { kind: 'c', code: m[1], opp: null, tag: 'e' };
+  return null;
+}
+function shareBlock(kind, code, res, oppName) {
+  const link = chalLink(kind, code, res);
+  const msg = kind === 'c'
+    ? `أتحداك! جبت ${res.pct}% و ${res.points} نقطة بـ «${cur().title}» (${cfgText(cfgOf(code))}). تقدر تغلبني؟ افتح الرابط وابدأ على طول:\n${link}`
+    : `خلصت تحديك! جبت ${res.pct}% و ${res.points} نقطة. افتح الرابط وشوف منو فاز:\n${link}`;
+  return `<div class="share">
+    <h2>${kind === 'c' ? 'أرسل الرابط لصاحبك' : 'أرسل النتيجة لـ ' + esc(oppName)}</h2>
+    <p class="note">${kind === 'c' ? 'يفتح الرابط ويلعب نفس الأسئلة بنفس الترتيب على طول، بدون كود ولا خطوات.' : 'يفتح الرابط ويشوف المقارنة بينكم.'}</p>
+    <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">أرسل بالواتساب</a><button class="primary" data-copy="${esc(msg)}">انسخ الرسالة</button></div>
+  </div>`;
+}
+function versus(me, opp) {
+  const win = me.points > opp.points ? 'me' : me.points < opp.points ? 'opp' : 'tie';
+  const title = win === 'me' ? 'فزت عليه!' : win === 'opp' ? `${opp.name} فاز هالمرة` : 'تعادل!';
+  const side = (n, r, w) => `<div class="vs-s ${w ? 'win' : ''}"><span class="vs-n" dir="auto">${esc(n)}</span><span class="vs-p">${esc(r.points)}</span><span class="note">${esc(r.pct)}% صح</span></div>`;
+  return `<div class="vs"><h2>${esc(title)}</h2><div class="vs-row">${side(pname || 'أنت', me, win === 'me')}<span class="vs-x">ضد</span>${side(opp.name, opp, win === 'opp')}</div></div>`;
+}
+
+// ---------- building question sets ----------
+function prep(q, sec, r) {
+  const o = q.o.map((t, i) => ({ t, c: i === (q.a || 0) }));
+  const opts = q.fixed ? o : shuffle(o, r);
+  return { ...q, sec, opts, ans: opts.findIndex(x => x.c) };
+}
+function fromSections(ids, n, r, prefer) {
+  const L = cur(); let pool = [];
+  ids.forEach(id => { const s = L.sections.find(x => x.id === id); if (s) pool = pool.concat(s.gen(r).map(q => ({ q, s: s.id }))); });
+  pool = shuffle(pool, r);
+  if (prefer) { const st = stats[L.id] || {}; pool.sort((a, b) => (st[a.s + '|' + a.q.id] || 0) - (st[b.s + '|' + b.q.id] || 0)); }
+  return pool.slice(0, n).map(p => prep(p.q, p.s, r));
+}
+function buildExam(r, scale) {
+  const out = [];
+  cur().exam.forEach(part => { const n = Math.max(1, Math.round(part.n * scale)); fromSections(part.from, n, r).forEach(q => { q.part = part.label; out.push(q); }); });
+  return out;
+}
+
+// ---------- game ----------
+let G = null, timerId = null, autoId = null;
+const TLIM = 30;
+function start(mode, opts = {}) {
+  clearTimeout(autoId);
+  const seed = opts.code ? hash(opts.code + cur().id) : (Math.random() * 1e9) | 0;
+  const r = rng(seed);
+  let qs;
+  if (mode === 'sec') qs = fromSections([opts.sec], 15, r, true);
+  else if (mode === 'exam') qs = buildExam(r, 1);
+  else if (mode === 'chal' && opts.cfg) { const ids = maskIds(opts.cfg.mask); qs = fromSections(ids.length ? ids : maskIds(allMask()), opts.cfg.n, r); }
+  else if (mode === 'quick' || mode === 'chal') qs = buildExam(r, 1 / 3);
+  else if (mode === 'miss') { const m = Object.values(miss[cur().id] || {}); qs = shuffle(m, r).slice(0, 20).map(q => prep(q, q.sec, r)); }
+  if (!qs || !qs.length) { toast('ما في أسئلة هني'); return; }
+  G = { mode, opts, qs, i: 0, pts: 0, streak: 0, best: 0, correct: 0, answers: [], timed: mode === 'quick' || (mode === 'chal' && (!opts.cfg || opts.cfg.t > 0)), tlim: mode === 'chal' && opts.cfg ? opts.cfg.t || 30 : 30 };
+  view = 'quiz'; render(); scrollTo(0, 0);
+}
+function answer(k) {
+  const q = G.qs[G.i]; if (q.done) return;
+  clearInterval(timerId);
+  q.done = true; q.pick = k;
+  const ok = k === q.ans;
+  let gain = 0;
+  if (ok) {
+    G.streak++; G.best = Math.max(G.best, G.streak); G.correct++;
+    gain = 100 + (G.timed ? Math.round(50 * Math.max(0, G.left) / G.tlim) : 0) + Math.min(G.streak - 1, 5) * 10;
+    G.pts += gain;
+  } else G.streak = 0;
+  q.gain = gain; beep(ok);
+  record(q, ok);
+  G.answers.push(ok);
+  if (G.opts.live) pres({ i: G.i + 1, pts: G.pts, cor: G.correct, tot: G.qs.length });
+  renderQuiz();
+  if (ok && G.timed) { const at = G.i; autoId = setTimeout(() => { if (view === 'quiz' && G.i === at) next(); }, 1100); }
+}
+function next() { clearTimeout(autoId); G.i++; if (G.i >= G.qs.length) finish(); else { renderQuiz(); scrollTo(0, 0); } }
+function finish() {
+  clearInterval(timerId);
+  const res = { points: G.pts, correct: G.correct, total: G.qs.length, pct: Math.round(100 * G.correct / G.qs.length), code: G.opts.live ? null : G.opts.code || null };
+  if (G.opts.live) pres({ ph: 'done', i: G.qs.length, pts: G.pts, cor: G.correct, tot: G.qs.length });
+  ppts += G.pts; ls.set('pts', ppts); hdr();
+  if (res.code) {
+    const c = chals[res.code] || { role: G.opts.opp ? 'guest' : 'host' };
+    if (!c.mine || c.mine.points < res.points) c.mine = { pct: res.pct, points: res.points };
+    if (G.opts.opp) c.opp = G.opts.opp;
+    if (G.opts.cfg) c.cfg = G.opts.cfg;
+    chals[res.code] = c; ls.set('chals', chals);
+  }
+  G.res = res; view = 'result'; render(); scrollTo(0, 0);
+  saveScore(res).then(() => { if (res.code && view === 'result') loadChalBoard(res.code); });
+}
+
+// ---------- live match (room) ----------
+let live = null;
+const packCfg = c => ({ m: c.mask, n: c.n, t: c.t, l: lessonTag(cur()) });
+const unpackCfg = c => c && typeof c === 'object' ? { mask: +c.m || 0, n: Math.min(100, Math.max(1, +c.n || 20)), t: [0, 15, 30, 60].includes(+c.t) ? +c.t : 30, l: String(c.l || 'e') } : null;
+function pres(p) { if (live && live.rm) live.rm.presence(p).catch(() => {}); }
+function players() {
+  if (!live || !live.rm) return [];
+  const seen = new Set();
+  return live.rm.peers().filter(p => p.presence && typeof p.presence.nm === 'string' && p.kind === 'viewer' && !seen.has(p.peer) && seen.add(p.peer)).map(p => ({ peer: p.peer, me: p.sameTab, nm: String(p.presence.nm).slice(0, 20), host: !!p.presence.host, ph: String(p.presence.ph || ''), rd: +p.presence.rd || 0, i: +p.presence.i || 0, pts: +p.presence.pts || 0, cor: +p.presence.cor || 0, tot: +p.presence.tot || 0, cfg: p.presence.cfg }));
+}
+const hostOf = () => players().find(p => p.host && !p.me);
+async function liveJoin(code, host, cfg) {
+  live = { code, host, cfg: cfg || null, rd: 0, lastRd: -1, rm: null, st: 'connecting' };
+  view = 'lobby'; render(); scrollTo(0, 0);
+  const R = await Promise.race([roomP, new Promise(r => setTimeout(() => r(null), 20000))]);
+  if (!live || live.code !== code) return;
+  if (!R) { live.st = 'none'; return render(); }
+  try { live.rm = await R.join('m-' + code); } catch (e) { live.st = 'none'; return render(); }
+  live.st = 'ok';
+  live.rm.onPeers(onLive, () => { if (live) { live.st = 'lost'; if (view === 'lobby') render(); } });
+  pres({ nm: pname || 'لاعب', host, ph: 'lobby', rd: 0, cfg: host ? packCfg(cfg) : null });
+  if (view === 'lobby') render();
+}
+function onLive() {
+  if (!live) return;
+  if (!live.host) {
+    const h = hostOf();
+    if (h && h.ph === 'play' && h.rd !== live.lastRd && (view === 'lobby' || view === 'result')) {
+      const c = unpackCfg(h.cfg); const L = c && lessonFromTag(c.l);
+      if (c && L) { curId = L.id; live.cfg = c; live.rd = h.rd; return startLive(); }
+    }
+  }
+  if (view === 'lobby') render();
+  else if (view === 'quiz' || view === 'result') { const el = $('#race'); if (el) el.innerHTML = raceHTML(); }
+}
+function startLive() {
+  live.lastRd = live.rd;
+  start('chal', { code: live.code + 'r' + live.rd, cfg: live.cfg, live: true });
+  pres({ ph: 'play', rd: live.rd, i: 0, pts: 0, cor: 0, tot: G ? G.qs.length : 0, cfg: live.host ? packCfg(live.cfg) : null });
+}
+function raceHTML() {
+  const ps = players(); if (!ps.length) return '<span class="note">ما في أحد متصل للحين</span>';
+  const max = Math.max(100, ...ps.map(p => p.pts));
+  return ps.sort((a, b) => b.pts - a.pts).map((p, k) => `<div class="rrow ${p.me ? 'me' : ''}"><span class="rn" dir="auto">${k === 0 && p.pts > 0 ? '1. ' : ''}${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span><span class="meter"><i style="width:${100 * p.pts / max}%"></i></span><span class="rp">${p.pts}</span><span class="note">${p.ph === 'done' ? 'خلص' : p.ph === 'play' ? 'سؤال ' + Math.min(p.i + 1, p.tot || p.i + 1) + (p.tot ? '/' + p.tot : '') : 'ينتظر'}</span></div>`).join('');
+}
+function liveLink() { return ART_URL + '#m-' + live.code; }
+function renderLobby() {
+  if (!live) return goHome();
+  const ps = players(), others = ps.filter(p => !p.me), h = hostOf();
+  let body;
+  if (live.st === 'connecting') body = '<p class="note">جاري الاتصال…</p>';
+  else if (live.st === 'none' || live.st === 'lost') body = `<p>ما قدرت أوصل للعب المباشر. لازم كل واحد يفتح اللعبة من claude.ai وهو مسجل دخول.</p><p class="note">تقدر بدالها تسوي «تحدي يلعبه بوقته»: تلعب أنت وترسل له الرابط.</p><button data-go="setup">تحدي يلعبه بوقته</button>`;
+  else if (live.host) {
+    const msg = `تعال العب معي مباشر بالإنجليزي (${cur().title})! ادخل من هالرابط وأنا أبدأ أول ما تدخل:
+${liveLink()}`;
+    body = `<div class="steps"><span class="${others.length ? 'done' : 'now'}">1. ادز له اللينك</span><span class="${others.length ? 'now' : ''}">2. ينتظر يدخل</span><span>3. اضغط ابدأ</span></div>
+      <div class="row" style="justify-content:center"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">أرسل بالواتساب</a><button data-copy="${esc(msg)}">انسخ الرابط</button></div>
+      <div class="chips" style="justify-content:center">${cfgParts(live.cfg).map(t => `<span class="cfgline" dir="auto">${esc(t)}</span>`).join('')}</div>
+      <div class="plist">${ps.map(p => `<span class="pl ${p.me ? 'me' : ''}" dir="auto">${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span>`).join('')}${others.length ? '' : '<span class="pl wait">بانتظار صاحبك…</span>'}</div>
+      <button class="primary go" id="livego" ${others.length ? '' : 'disabled'}>${others.length ? 'ابدأ اللعب (' + ps.length + ' لاعبين)' : 'بانتظار أحد يدخل'}</button>`;
+  } else {
+    body = `${h ? `<p class="big-n" dir="auto">${esc(h.nm)} عازمك</p>` : '<p class="note">بانتظار صاحبك اللي أرسل الرابط…</p>'}
+      ${h && unpackCfg(h.cfg) ? `<div class="chips" style="justify-content:center">${(() => { const c = unpackCfg(h.cfg), L = lessonFromTag(c.l), k = curId; if (L) curId = L.id; const t = cfgParts(c); curId = k; return t; })().map(t => `<span class="cfgline" dir="auto">${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="plist">${ps.map(p => `<span class="pl ${p.me ? 'me' : ''}" dir="auto">${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span>`).join('')}</div>
+      <p class="pulse">أول ما ${h ? esc(h.nm) : 'صاحبك'} يضغط ابدأ، تبدأ اللعبة عندك على طول</p>`;
+  }
+  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">لعب مباشر</p><h1>${live.host ? 'غرفتك جاهزة' : 'دخلت الغرفة'}</h1>${body}<button class="ghost" data-go="home">طلع</button></div></div></main>`;
+}
+function leaveLive() { if (live && live.rm) live.rm.leave().catch(() => {}); live = null; }
+
+// ---------- rendering ----------
+function render() {
+  hdr(); clearInterval(timerId);
+  const f = { home: renderHome, quiz: renderQuiz, result: renderResult, learn: renderLearn, code: renderCode, board: renderBoard, add: renderAdd, name: renderName, invite: renderInvite, reply: renderReply, setup: renderSetup, lobby: renderLobby }[view] || renderHome;
+  f();
+}
+const GROUPS = { grammar: 'القواعد', exam: 'أقسام الامتحان', vocab: 'الكلمات', custom: 'الأقسام' };
+function heroArt() {
+  return `<svg viewBox="0 0 320 220" aria-hidden="true"><rect x="20" y="30" width="280" height="170" rx="26" fill="#0f4a4b"/><path d="M160 178 C92 132 70 104 70 78 C70 56 88 40 110 40 C132 40 148 54 160 70 C172 54 188 40 210 40 C232 40 250 56 250 78 C250 104 228 132 160 178Z" fill="#ff5d5d"/><path d="M40 112 H110 L124 84 L140 142 L156 98 L168 120 H280" fill="none" stroke="#ffc83d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><g font-family="Lalezar" font-size="22" fill="#fff"><text x="34" y="28">A+</text><text x="262" y="214">100%</text></g><circle cx="270" cy="40" r="16" fill="#ffc83d"/><path d="M262 40 l6 6 l11 -12" stroke="#3a2a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+}
+function renderHome() {
+  const L = cur(), mcount = Object.keys(miss[L.id] || {}).length;
+  const groups = {};
+  L.sections.forEach(s => { (groups[s.group] = groups[s.group] || []).push(s); });
+  for (const g in groups) groups[g].sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0));
+  const total = L.sections.length ? Math.round(100 * L.sections.reduce((a, s) => a + mastery(s), 0) / L.sections.length) : 0;
+  const recent = Object.entries(chals).filter(([, c]) => c.mine && c.opp).slice(-3).reverse();
+  app.innerHTML = `<section class="hero"><div class="in"><div>
+
+    <h1>${pname ? 'هلا ' + esc(pname) + '!' : esc(L.title)}</h1><p>${esc(L.sub)}. فاهم <b style="color:var(--sun)">${total}%</b> من المادة. جاوب، افهم الشرح، وجمّع نقاط.</p>
+    <div class="big">
+      <button class="b1" data-start="quick"><b>العب</b><span>20 سؤال منوع من كل المادة</span></button>
+      <button class="b2" data-go="setup"><b>تحدى صاحبك</b><span>العب وأرسل له الرابط بالواتساب</span></button>
+      <button class="b4" data-start="miss" ${mcount ? '' : 'disabled'}><b>راجع أخطائك</b><span>${mcount ? mcount + ' سؤال غلطت فيه' : 'ما عندك أخطاء للحين'}</span></button>
+    </div></div>${heroArt()}</div></section>
+  <main>
+    ${recent.length ? `<h2>آخر تحدياتك</h2><div class="grid">${recent.map(([code, c]) => { const w = c.mine.points > c.opp.points ? 'فزت' : c.mine.points < c.opp.points ? 'خسرت' : 'تعادل'; return `<div class="card mini"><b dir="auto">ضد ${esc(c.opp.name)}</b><span>${w} · ${esc(c.mine.points)} مقابل ${esc(c.opp.points)}</span></div>`; }).join('')}</div>` : ''}
+    <div class="row" style="margin-top:18px"><button data-start="exam">اختبار شامل مثل الفاينل (60 سؤال)</button><button data-go="learn">ملخص القواعد</button></div><h2>اختار فئة</h2>
+    ${Object.entries(groups).map(([g, ss]) => `<h3 class="gh">${GROUPS[g] || g}</h3><div class="grid">${ss.map(s => { const m = Math.round(mastery(s) * 100); return `<button class="sec ${s.top ? 'hl' : ''}" data-sec="${esc(s.id)}"><span class="t en" dir="auto">${esc(s.name)}</span><span class="meter"><i style="width:${m}%"></i></span><span class="m"><span>فاهمه ${m}%</span><span>${m >= 100 ? 'تمام' : 'ابدأ'}</span></span></button>`; }).join('')}</div>`).join('')}
+    <p class="note" style="margin-top:20px">كل جولة تدريب تعطيك أول شي الأسئلة اللي ما جاوبتها صح للحين. لين توصل كل الأقسام 100% تكون غطيت كل شي بالملف.</p>
+  </main>`;
+}
+function qText(q) {
+  if (q.sent) {
+    let s = esc(q.sent);
+    q.opts.forEach((o, k) => { if (o.t === 'No error') return; const e = esc(o.t), i = s.indexOf(e); if (i >= 0) s = s.slice(0, i) + `<u>${e}<sub>${'ABCDE'[k]}</sub></u>` + s.slice(i + e.length); });
+    return `<p class="note" style="margin:0 0 6px">حدد الجزء الغلط (أو No error)</p><p class="qt en" dir="ltr">${s}</p>`;
+  }
+  return `<p class="qt" dir="auto">${esc(q.q)}</p>`;
+}
+function renderQuiz() {
+  const q = G.qs[G.i], n = G.qs.length;
+  const modeName = { sec: (cur().sections.find(s => s.id === G.opts.sec) || {}).name, exam: 'اختبار شامل', quick: 'جولة سريعة', chal: G.opts.live ? 'لعب مباشر' : G.opts.opp ? 'تحدي ضد ' + G.opts.opp.name : 'تحديك', miss: 'مراجعة الأخطاء' }[G.mode];
+  const ok = q.pick === q.ans;
+  const fb = q.done ? `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? 'صح! +' + q.gain : q.pick === -1 ? 'خلص الوقت' : 'غلط'}</b>${!ok ? `الجواب: <span class="en">${esc(q.opts[q.ans].t)}</span>\n` : ''}<span dir="auto">${esc(q.x)}</span></div><div class="row" style="margin-top:12px"><button class="primary" id="nx">${G.i + 1 < n ? 'التالي' : 'النتيجة'}</button>${ok && G.timed ? '<span class="note">ينقلك تلقائي…</span>' : ''}</div>` : '';
+  app.innerHTML = `<main><div class="quiz">
+    <div class="qtop"><button class="ghost" id="quit">خروج</button><span dir="auto">${esc(modeName || '')}</span><span class="sp"></span>${q.part ? `<span class="en">${esc(q.part)}</span>` : ''}<span>${G.i + 1} / ${n}</span>${G.streak > 1 ? `<span class="hot">سلسلة ${G.streak}</span>` : ''}<b style="color:var(--acc)">${G.pts}</b></div>
+    ${G.opts.live ? `<div class="race live" id="race">${raceHTML()}</div>` : ''}
+    ${G.opts.opp ? `<div class="race"><span dir="auto">${esc(G.opts.opp.name)}: ${esc(G.opts.opp.points)}</span><span class="meter"><i style="width:${Math.min(100, 100 * G.pts / Math.max(1, G.opts.opp.points))}%;background:${G.pts > G.opts.opp.points ? 'var(--ok)' : 'var(--sun)'}"></i></span><span>${G.pts > G.opts.opp.points ? 'متقدم عليه!' : 'باقي ' + (G.opts.opp.points - G.pts)}</span></div>` : ''}
+    <div class="prog"><i style="width:${100 * (G.i + (q.done ? 1 : 0)) / n}%"></i></div>
+    ${G.timed && !q.done ? `<div class="timer"><i id="tm" style="width:100%"></i></div><p class="note" style="margin:-8px 0 8px">باقي <b id="secs">${G.tlim}</b> ثانية · الجواب الصح = 100 نقطة + بونص السرعة والسلسلة</p>` : ''}
+    <div class="card ${q.done ? '' : 'pop'}">
+      ${q.ctx ? `<div class="ctx en" dir="ltr">${esc(q.ctx)}</div>` : ''}
+      ${qText(q)}
+      <div class="opts">${q.opts.map((o, k) => `<button class="opt ${q.done ? (k === q.ans ? 'ok' : k === q.pick ? 'bad' : '') : ''}" data-k="${k}" ${q.done ? 'disabled' : ''}><span class="k">${'ABCDE'[k]}</span><span dir="auto">${esc(o.t)}</span></button>`).join('')}</div>
+      ${fb}
+    </div></div></main>`;
+  if (G.timed && !q.done) {
+    G.left = G.tlim; const t0 = Date.now();
+    timerId = setInterval(() => { G.left = G.tlim - (Date.now() - t0) / 1000; const el = $('#tm'); if (el) el.style.width = Math.max(0, 100 * G.left / G.tlim) + '%'; const sl = $('#secs'); if (sl) sl.textContent = Math.max(0, Math.ceil(G.left)); if (G.left <= 0) answer(-1); }, 100);
+  }
+}
+function renderResult() {
+  const r = G.res, c = r.code ? chals[r.code] : null;
+  const msg = r.pct >= 95 ? 'فل مارك! جاهز للفاينل' : r.pct >= 80 ? 'ممتاز، باقي شوي وتوصل للكامل' : r.pct >= 60 ? 'زين، راجع أخطاءك تحت' : 'لا تشيل هم، راجع الملخص وعيد';
+  const parts = {};
+  G.qs.forEach((q, i) => { const p = q.part || (cur().sections.find(s => s.id === q.sec) || {}).name || ''; parts[p] = parts[p] || [0, 0]; parts[p][1]++; if (G.answers[i]) parts[p][0]++; });
+  const wrong = G.qs.filter((q, i) => !G.answers[i]);
+  let top = '';
+  if (G.opts.live) top = `<div class="card"><h2 style="margin:0 0 8px">الترتيب المباشر</h2><div class="race live" id="race">${raceHTML()}</div><div class="row" style="margin-top:12px">${live && live.host ? '<button class="primary" id="liveagain">جولة ثانية</button>' : `<span class="note pulse">إذا ${esc((hostOf() || {}).nm || 'صاحبك')} بدأ جولة ثانية تبدأ عندك على طول</span>`}</div></div>`;
+  else if (r.code && G.opts.opp) top = `<div class="card">${versus(r, G.opts.opp)}${shareBlock('r', r.code, r, G.opts.opp.name)}<div class="row" style="margin-top:10px"><button data-go="setup">تحدي جديد ضده</button></div></div>`;
+  else if (r.code) top = `<div class="card">${shareBlock('c', r.code, r)}</div>`;
+  app.innerHTML = `<main><div class="quiz">
+    ${top}
+    <div class="card" style="margin-top:${top ? 14 : 0}px"><h2 style="margin:0">${msg}</h2>
+      <div class="row" style="margin-top:10px"><span class="score">${r.pct}%</span><span>${r.correct} من ${r.total} صح</span></div>
+      <div class="stat"><div><b>${r.points}</b>نقطة</div><div><b>${G.best}</b>أطول سلسلة</div><div><b>${ppts.toLocaleString('en')}</b>مجموع نقاطك</div></div>
+      ${Object.keys(parts).length > 1 ? `<div class="parts">${Object.entries(parts).map(([p, [a, b]]) => `<div class="pr"><span class="en" dir="auto">${esc(p)}</span><span class="meter"><i style="width:${100 * a / b}%"></i></span><span>${a}/${b}</span></div>`).join('')}</div>` : ''}
+      <div class="row" style="margin-top:14px">${r.code || G.opts.live ? '' : '<button class="primary" id="again">العب مرة ثانية</button><button data-go="setup">تحدى صاحبك</button>'}<button data-go="home">الرئيسية</button></div>
+    </div>
+    ${r.code && db ? '<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">كل اللي لعبوا هالتحدي</h2><div id="cboard" class="note">جاري التحميل…</div></div>' : ''}
+    ${wrong.length ? `<h2>راجع أخطاءك (${wrong.length})</h2><div class="card">${wrong.map(q => `<div class="miss"><div dir="auto">${esc(q.sent || q.q)}</div>${q.pick >= 0 ? `<div class="w en" dir="auto">${esc(q.opts[q.pick].t)}</div>` : ''}<div class="a en" dir="auto">${esc(q.opts[q.ans].t)}</div><div class="x" dir="auto">${esc(q.x)}</div></div>`).join('')}</div>` : ''}
+  </div></main>`;
+  if (r.code) loadChalBoard(r.code);
+}
+async function loadChalBoard(code) {
+  const el = $('#cboard'); if (!el || !db) return;
+  try {
+    const snap = await withTimeout(db.collection('challenges/' + code + '/scores').get(), 10000);
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.points - a.points);
+    if (!rows.length) { el.textContent = 'محد لعب للحين.'; return; }
+    el.innerHTML = `<table><tr><th>#</th><th>الاسم</th><th>صح</th><th>نقاط</th></tr>${rows.map((x, i) => `<tr class="${x.id === pid ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.correct)}/${esc(x.total)}</td><td>${esc(x.points)}</td></tr>`).join('')}</table>`;
+  } catch (e) { el.textContent = 'ما قدرت أحمّل الترتيب.'; }
+}
+// someone opened an invite link
+let inv = null;
+function renderInvite() {
+  const L = lessonFromTag(inv.tag), c = chals[inv.code];
+  const own = c && c.role === 'host' && c.mine;
+  if (own) {
+    app.innerHTML = `<main><div class="quiz"><div class="card">${shareBlock('c', inv.code, c.mine)}<div class="row" style="margin-top:10px"><button data-go="home">الرئيسية</button></div></div></div></main>`;
+    return;
+  }
+  app.innerHTML = `<main><div class="quiz"><div class="card invite">
+    <p class="kick">جاك تحدي!</p>
+    <h1 dir="auto">${inv.opp ? esc(inv.opp.name) + ' يتحداك' : 'تحدي جديد'}</h1>
+    ${inv.opp ? `<p>جاب <b>${esc(inv.opp.pct)}%</b> و <b>${esc(inv.opp.points)}</b> نقطة${L ? ' بـ «' + esc(L.title) + '»' : ''}. نفس الأسئلة بنفس الترتيب تنتظرك. تقدر تغلبه؟</p>` : ''}
+    ${L ? `<div class="chips" style="justify-content:center">${(() => { const k = curId; curId = L.id; const t = cfgParts(inv.cfg); curId = k; return t; })().map(t => `<span class="cfgline" dir="auto">${esc(t)}</span>`).join('')}</div>` : ''}
+    ${L ? `<label for="nm">اسمك</label><input id="nm" maxlength="20" value="${esc(pname)}" placeholder="اكتب اسمك" autocomplete="nickname">
+    <button class="primary go" id="accept">يلا ابدأ التحدي</button>
+    <p class="note">كل جواب صح = 100 نقطة. كل ما جاوبت أسرع تاخذ بونص لين 50، والسلسلة الصح تعطيك بونص لين 50.</p>` : '<p class="note">هالتحدي من درس مو موجود عندك. اطلب من صاحبك يتأكد إن الدرس محفوظ للكل.</p>'}
+    ${c && c.mine ? `<p class="note">لعبت هالتحدي قبل وجبت ${esc(c.mine.points)} نقطة. تقدر تعيد.</p>` : ''}
+  </div></div></main>`;
+  const nm = $('#nm'); if (nm && !pname) nm.focus();
+}
+// the challenger opened the reply link
+function renderReply() {
+  const c = chals[inv.code] || {};
+  const me = c.mine;
+  app.innerHTML = `<main><div class="quiz"><div class="card">
+    ${me ? versus(me, inv.opp) : `<h2 dir="auto">${esc(inv.opp.name)} خلص التحدي</h2><p>جاب ${esc(inv.opp.pct)}% و ${esc(inv.opp.points)} نقطة.</p>`}
+    <div class="row" style="margin-top:12px"><button class="primary" data-go="setup">تحدي جديد</button><button data-go="home">الرئيسية</button></div>
+  </div></div></main>`;
+  if (me) { c.opp = inv.opp; chals[inv.code] = c; ls.set('chals', chals); }
+}
+let setup = ls.get('setup', null);
+function renderSetup() {
+  const L = cur();
+  if (!setup || setup.lesson !== L.id) setup = { lesson: L.id, ...DEF_CFG() };
+  const on = i => !!(setup.mask & (2 ** i));
+  const avail = maskIds(setup.mask).reduce((a, id) => a + (secTotals[L.id + id] || (mastery(L.sections.find(s => s.id === id)), secTotals[L.id + id]) || 0), 0);
+  const groups = {};
+  L.sections.forEach((s, i) => { (groups[s.group] = groups[s.group] || []).push([s, i]); });
+  for (const g in groups) groups[g].sort((a, b) => (b[0].top ? 1 : 0) - (a[0].top ? 1 : 0));
+  const presets = [['all', 'كل شي']].concat(Object.keys(groups).length > 1 ? Object.keys(groups).map(g => [g, GROUPS[g] || g]) : []).concat([['none', 'مسح']]);
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">تحدى صاحبك</h2><button data-go="home">رجوع</button></div>
+    <div class="card"><label for="nm">اسمك</label><input id="nm" maxlength="20" value="${esc(pname)}" placeholder="اكتب اسمك" autocomplete="nickname"></div>
+    <div class="card" style="margin-top:12px"><h3 class="gh" style="margin-top:0">1. اختار الفئات</h3>
+      <div class="chips">${presets.map(([k, t]) => `<button class="chip pre" data-pre="${esc(k)}">${esc(t)}</button>`).join('')}</div>
+      ${Object.entries(groups).map(([g, ss]) => `<p class="note" style="margin:10px 0 4px">${esc(GROUPS[g] || g)}</p><div class="chips">${ss.map(([s, i]) => `<button class="chip cat ${on(i) ? 'on' : ''}" data-cat="${i}" aria-pressed="${on(i)}"><span dir="auto">${esc(s.name)}</span></button>`).join('')}</div>`).join('')}
+    </div>
+    <div class="card" style="margin-top:12px"><h3 class="gh" style="margin-top:0">2. كم سؤال؟</h3>
+      <div class="chips">${[5, 10, 20, 30, 40, 60].map(n => `<button class="chip ${setup.n === n ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}<input id="ncustom" type="number" min="1" max="100" inputmode="numeric" value="${setup.n}" aria-label="عدد الأسئلة" style="width:90px"></div>
+      <p class="note">${avail ? 'فيه ' + avail + ' سؤال بالفئات اللي اخترتها' : 'اختار فئة وحدة على الأقل'}${avail && setup.n > avail ? ' — بيلعب ' + avail + ' بس' : ''}</p>
+    </div>
+    <div class="card" style="margin-top:12px"><h3 class="gh" style="margin-top:0">3. وقت كل سؤال</h3>
+      <div class="chips">${[[15, '15 ثانية'], [30, '30 ثانية'], [60, 'دقيقة'], [0, 'بدون وقت']].map(([t, l]) => `<button class="chip ${setup.t === t ? 'on' : ''}" data-t="${t}">${l}</button>`).join('')}</div>
+      <p class="note">الجواب الصح = 100 نقطة، والأسرع ياخذ بونص لين 50، والسلسلة الصح بونص لين 50.</p>
+    </div>
+    <button class="primary go" id="gochal" style="width:100%;margin-top:14px" ${avail ? '' : 'disabled'}>ابدأ (${Math.min(setup.n, avail || setup.n)} سؤال)، وبعدها أرسل له الرابط</button>
+  </div></main>`;
+}
+function saveSetup() { ls.set('setup', setup); renderSetupKeep(); }
+function renderSetupKeep() { const y = scrollY; const nmv = ($('#nm') || {}).value; renderSetup(); if (nmv != null) $('#nm').value = nmv; scrollTo(0, y); }
+function renderCode() {
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">عندي كود تحدي</h2><button data-go="home">رجوع</button></div>
+    <div class="card"><p class="note">إذا صاحبك أرسل لك كود بدل الرابط، اكتبه هني.</p><div class="row"><input id="cc" class="en" maxlength="6" placeholder="k7m2pq" style="flex:1;min-width:140px"><button class="primary" id="joinc">العب التحدي</button></div></div></div></main>`;
+}
+function renderName() {
+  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">أهلًا</p><h1>شنو اسمك؟</h1><p>يطلع لأصحابك لما تتحداهم وبلوحة الأبطال.</p>
+    <input id="nm" maxlength="20" value="${esc(pname)}" placeholder="اسمك" autocomplete="nickname"><button class="primary go" id="savename">تمام</button></div></div></main>`;
+  $('#nm').focus();
+}
+let afterName = null;
+function needName(fn) { if (pname) return fn(); afterName = fn; view = 'name'; render(); }
+let learnSec = null;
+function renderLearn() {
+  const L = cur(), s = L.sections.find(x => x.id === learnSec) || L.sections[0];
+  app.innerHTML = `<main><div class="row"><h2 style="flex:1">ملخص: <span class="en">${esc(L.title)}</span></h2><button data-go="home">رجوع</button></div>
+    <div class="chips">${L.sections.map(x => `<button class="chip ${x === s ? 'on' : ''}" data-learn="${esc(x.id)}"><span dir="auto">${esc(x.name)}</span></button>`).join('')}</div>
+    <div class="card learn"><h2 style="margin:0 0 6px" dir="auto">${esc(s.name)}</h2><ul>${s.learn.map(t => `<li dir="auto">${esc(t)}</li>`).join('')}</ul><button class="primary" data-sec="${esc(s.id)}">اختبر نفسك بهالقسم</button></div></main>`;
+}
+async function renderBoard() {
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">لوحة الأبطال</h2><button data-go="home">رجوع</button></div><div class="card" id="gb">جاري التحميل…</div></div></main>`;
+  const el = $('#gb');
+  if (!db) { el.innerHTML = `<p>مجموع نقاطك: <b>${ppts.toLocaleString('en')}</b></p><p class="note">اللوحة المشتركة تطلع لما تفتح اللعبة من رابطها.</p>`; return; }
+  try {
+    const snap = await withTimeout(db.collection('players').get(), 10000);
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.total || 0) - (a.total || 0)).slice(0, 30);
+    el.innerHTML = rows.length ? `<table><tr><th>#</th><th>الاسم</th><th>نقاط</th><th>أعلى %</th><th>جولات</th></tr>${rows.map((x, i) => `<tr class="${x.id === pid ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc((x.total || 0).toLocaleString('en'))}</td><td>${esc(x.best || 0)}%</td><td>${esc(x.games || 0)}</td></tr>`).join('')}</table>` : 'محد لعب للحين، كن أول واحد!';
+  } catch (e) { el.textContent = 'ما قدرت أحمّل اللوحة.'; }
+}
+let addState = { busy: false, msg: '' };
+function renderAdd() {
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">أضف درس جديد</h2><button data-go="home">رجوع</button></div>
+    <div class="card"><p>حط ملف الدرس (PDF أو نص) أو الصق المحتوى، وClaude يسوي منه أسئلة وملخص بنفس طريقة هاللعبة. الدرس ينحفظ وتقدر تتحدى فيه أصحابك.</p>
+      <label for="lt">اسم الدرس</label><input id="lt" placeholder="مثال: Biology Midterm">
+      <p><label for="lf">ملف (PDF أو TXT)</label><input id="lf" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf"></p>
+      <label for="lx">أو الصق المحتوى هني</label><textarea id="lx" rows="8" placeholder="الصق القواعد، الكلمات ومعانيها، الشرح…"></textarea>
+      <div class="row" style="margin-top:12px"><button class="primary" id="gen" ${addState.busy || !sample ? 'disabled' : ''}>${addState.busy ? 'جاري التجهيز…' : 'سوّ اللعبة'}</button><span class="note" id="am">${esc(addState.msg || (sample ? '' : 'هالميزة تشتغل لما تفتح اللعبة داخل Claude.'))}</span></div>
+    </div></div></main>`;
+}
+async function pdfText(file) {
+  if (!window.pdfjsLib) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let out = '';
+  for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); const c = await p.getTextContent(); out += c.items.map(it => it.str).join(' ') + '\n'; }
+  return out;
+}
+async function genLesson() {
+  const title = $('#lt').value.trim(), f = $('#lf').files[0];
+  let text = $('#lx').value.trim();
+  const am = $('#am');
+  try {
+    addState.busy = true; $('#gen').disabled = true; $('#gen').textContent = 'جاري التجهيز…';
+    if (f) { am.textContent = 'أقرا الملف…'; text = (f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? await pdfText(f) : await f.text()) + '\n' + text; }
+    if (text.length < 200) throw new Error('المحتوى قصير وايد، حط الملف أو الصق الدرس كامل.');
+    text = text.slice(0, 90000);
+    am.textContent = 'Claude يسوي الأسئلة… (ممكن ياخذ دقيقة أو ثنتين)';
+    const prompt = `You are building a study game from a lesson file. The student wants to score full marks, so cover EVERY rule, word, definition and fact in the content.
+Return ONLY JSON, no prose, in this shape:
+{"title":"short title","sub":"one-line Arabic description of what is covered","sections":[{"name":"section name","learn":["short summary bullet in Kuwaiti/Gulf Arabic"],"questions":[{"q":"question text","o":["CORRECT answer first","wrong 1","wrong 2","wrong 3"],"x":"short explanation in Kuwaiti/Gulf Arabic of why it is correct"}]}]}
+Rules: 4–12 sections following the file's own structure. 8–25 multiple-choice questions per section. For vocabulary give meaning questions (word → Arabic meaning) and fill-in-the-blank. Keep questions in the language of the subject. Distractors must be plausible and clearly wrong. The correct answer is ALWAYS the first option.
+Lesson content:
+"""${text}"""`;
+    const res = await sample(prompt, { modelTier: 'complex', onText: ({ text }) => { am.textContent = 'Claude يكتب… ' + text.length + ' حرف'; } });
+    const d = JSON.parse(res.text.replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
+    if (title) d.title = title;
+    const id = 'L' + Date.now().toString(36);
+    d.id = id; d.by = pname || '';
+    const L = customLesson(d);
+    if (!L.sections.length) throw new Error('ما طلعت أسئلة، جرب مرة ثانية.');
+    lessons.push(L); curId = id; ls.set('lesson', id);
+    let shared = false;
+    if (db) { try { await withTimeout(db.doc('lessons/' + id).set({ title: L.title, by: pname || '', json: JSON.stringify(d), at: Date.now() }), 15000); shared = true; } catch (e) {} }
+    if (!shared) { const my = ls.get('mylessons', []); my.push(d); ls.set('mylessons', my); }
+    addState = { busy: false, msg: '' };
+    toast(shared ? 'الدرس جاهز وصار متاح للكل' : 'الدرس جاهز (محفوظ عندك)');
+    view = 'home'; render(); scrollTo(0, 0);
+  } catch (e) {
+    addState = { busy: false, msg: (e && e.code === 'not_granted') ? 'لازم توافق على استخدام Claude.' : (e && e.message) || 'صار خطأ، جرب مرة ثانية.' };
+    if (view === 'add') render();
+  }
+}
+function goHome() { leaveLive(); view = 'home'; if (location.hash) history.replaceState(null, '', location.pathname + location.search); render(); scrollTo(0, 0); }
+
+// ---------- events ----------
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'home') return goHome();
+  if (b.id === 'who') { afterName = () => goHome(); view = 'name'; return render(); }
+  if (b.id === 'snd') { muted = !muted; ls.set('mute', muted); return hdr(); }
+  if (b.dataset.go) { if (b.dataset.go === 'home') return goHome(); view = b.dataset.go; if (view === 'learn') learnSec = null; render(); return scrollTo(0, 0); }
+  if (b.dataset.lesson) { curId = b.dataset.lesson; ls.set('lesson', curId); return render(); }
+  if (b.dataset.cat != null) { setup.mask ^= 2 ** +b.dataset.cat; return saveSetup(); }
+  if (b.dataset.pre) { const k = b.dataset.pre; setup.mask = k === 'all' ? allMask() : k === 'none' ? 0 : cur().sections.reduce((m, s, i) => s.group === k ? m | 2 ** i : m, 0); return saveSetup(); }
+  if (b.dataset.n) { setup.n = +b.dataset.n; return saveSetup(); }
+  if (b.dataset.t != null) { setup.t = +b.dataset.t; return saveSetup(); }
+  if (b.id === 'golive') {
+    if (!setName($('#nm').value)) { toast('اكتب اسمك أول'); return $('#nm').focus(); }
+    if (!maskIds(setup.mask).length) return toast('اختار فئة وحدة على الأقل');
+    return liveJoin(newCode(), true, { mask: setup.mask, n: setup.n, t: setup.t });
+  }
+  if (b.id === 'livego' || b.id === 'liveagain') { if (!live) return; live.rd++; return startLive(); }
+  if (b.id === 'gochal') {
+    if (!setName($('#nm').value)) { toast('اكتب اسمك أول'); return $('#nm').focus(); }
+    const avail = maskIds(setup.mask).length; if (!avail) return toast('اختار فئة وحدة على الأقل');
+    return start('chal', { code: newCode(), cfg: { mask: setup.mask, n: setup.n, t: setup.t } });
+  }
+  if (b.dataset.start) return start(b.dataset.start);
+  if (b.dataset.sec) return start('sec', { sec: b.dataset.sec });
+  if (b.dataset.learn) { learnSec = b.dataset.learn; return render(); }
+  if (b.dataset.k != null && view === 'quiz') return answer(+b.dataset.k);
+  if (b.id === 'nx') return next();
+  if (b.id === 'quit') { clearInterval(timerId); clearTimeout(autoId); return goHome(); }
+  if (b.id === 'again') return start(G.mode, G.opts);
+  if (b.dataset.copy != null) { try { await navigator.clipboard.writeText(b.dataset.copy); toast('انسخ! الصقه لصاحبك'); } catch (err) { toast('ما قدرت أنسخ، جرب زر الواتساب'); } return; }
+  if (b.id === 'savename') { if (!setName($('#nm').value)) { toast('اكتب اسمك'); return; } const f = afterName || goHome; afterName = null; return f(); }
+  if (b.id === 'accept') {
+    if (!setName($('#nm').value)) { toast('اكتب اسمك أول'); return $('#nm').focus(); }
+    const L = lessonFromTag(inv.tag); if (L) { curId = L.id; }
+    return start('chal', { code: inv.code, opp: inv.opp, cfg: inv.cfg });
+  }
+  if (b.id === 'joinc') {
+    const code = $('#cc').value.trim().toLowerCase();
+    if (!/^[a-z0-9]{6}$/.test(code)) { toast('الكود 6 حروف وأرقام'); return; }
+    inv = { kind: 'c', code, opp: null, tag: lessonTag(cur()) };
+    view = 'invite'; return render();
+  }
+  if (b.id === 'gen') return genLesson();
+});
+document.addEventListener('change', e => { if (e.target.id === 'ncustom') { const v = Math.max(1, Math.min(100, parseInt(e.target.value) || 20)); setup.n = v; saveSetup(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'nm') { e.preventDefault(); const btn = $('#accept') || $('#savename'); if (btn) btn.click(); return; }
+  if (view !== 'quiz' || !G || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  const q = G.qs[G.i];
+  if (q.done && e.key === 'Enter') { e.preventDefault(); return next(); }
+  if (!q.done) { const k = '12345'.indexOf(e.key) >= 0 ? '12345'.indexOf(e.key) : 'abcde'.indexOf(e.key.toLowerCase()); if (k >= 0 && k < q.opts.length) answer(k); }
+});
+function route() {
+  const m = location.hash.match(/^#m-([a-z0-9]{6})$/);
+  if (m) { history.replaceState(null, '', location.pathname); return; }
+  const h = parseHash();
+  if (!h) return;
+  clearInterval(timerId); clearTimeout(autoId);
+  inv = h;
+  view = h.kind === 'r' ? 'reply' : 'invite';
+  render(); scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+render();
+if (parseHash() || /^#m-/.test(location.hash)) route(); else if (!pname) { afterName = goHome; view = 'name'; render(); }
+}
