@@ -708,5 +708,5 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     { from: ['comb'], n: 5, label: 'II-E Combining' },
     { from: ['read'], n: 10, label: 'III. Reading' },
   ];
-  return { id: 'eng-final', title: 'English Final', sub: 'القواعد 1–8 + كلمات الوحدات 1–8 + الريدنق', sections, exam, builtIn: true };
+  return { id: 'eng-final', title: 'Finals Game', sub: 'القواعد 1–8 + كلمات الوحدات 1–8 + الريدنق', sections, exam, builtIn: true };
 })();
