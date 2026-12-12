@@ -111,10 +111,25 @@ const DEF_CFG = () => ({ mask: allMask(), n: 20, t: 30 });
 const allMask = () => (2 ** cur().sections.length - 1);
 const maskIds = m => cur().sections.filter((s, i) => m & (2 ** i)).map(s => s.id);
 function cfgOf(code) { return (chals[code] && chals[code].cfg) || (G && G.opts.cfg) || null; }
+// short link: #<kind><code6><pct2><points3><mask5><n2><t2><name...>  (all base36, name = 2 chars per letter)
+const b36 = (v, w) => Math.max(0, Math.min(36 ** w - 1, Math.round(v))).toString(36).padStart(w, '0');
+function packName(nm) {
+  let o = '';
+  for (const ch of [...(nm || '')].slice(0, 12)) {
+    const c = ch.codePointAt(0);
+    if (c >= 0x600 && c < 0x700) o += b36(c - 0x600, 2);
+    else if (c >= 32 && c < 127) o += b36(256 + c, 2);
+  }
+  return o;
+}
+function unpackName(t) {
+  let o = '';
+  for (let i = 0; i + 1 < t.length; i += 2) { const v = parseInt(t.substr(i, 2), 36); o += String.fromCodePoint(v < 256 ? 0x600 + v : v - 256); }
+  return o.trim();
+}
 function chalLink(kind, code, res) {
-  const parts = [kind, code, res.pct, res.points, toHex(pname || 'صاحبك'), lessonTag(cur())];
-  const c = cfgOf(code); if (c) parts.push(c.mask.toString(36), c.n, c.t);
-  return ART_URL + '#' + parts.join('-');
+  const c = cfgOf(code) || DEF_CFG();
+  return ART_URL + '#' + kind + code + b36(res.pct, 2) + b36(res.points, 3) + b36(c.mask, 5) + b36(c.n, 2) + b36(c.t, 2) + packName(pname);
 }
 function cfgText(c) { return cfgParts(c).join(' · '); }
 function cfgParts(c) {
@@ -125,7 +140,9 @@ function cfgParts(c) {
 }
 function parseHash() {
   const h = location.hash;
-  let m = h.match(/^#([cr])-([a-z0-9]{6})-(\d{1,3})-(\d{1,6})-([0-9a-f]{0,120})-([A-Za-z0-9]+)(?:-([0-9a-z]{1,12})-(\d{1,3})-(\d{1,3}))?$/);
+  let m = h.match(/^#([cr])([a-z0-9]{6})([a-z0-9]{2})([a-z0-9]{3})([a-z0-9]{5})([a-z0-9]{2})([a-z0-9]{2})([a-z0-9]*)$/);
+  if (m) return { kind: m[1], code: m[2], opp: { pct: parseInt(m[3], 36), points: parseInt(m[4], 36), name: unpackName(m[8]) || 'صاحبك' }, tag: 'e', cfg: { mask: parseInt(m[5], 36), n: Math.min(100, Math.max(1, parseInt(m[6], 36))), t: parseInt(m[7], 36) } };
+  m = h.match(/^#([cr])-([a-z0-9]{6})-(\d{1,3})-(\d{1,6})-([0-9a-f]{0,120})-([A-Za-z0-9]+)(?:-([0-9a-z]{1,12})-(\d{1,3})-(\d{1,3}))?$/);
   if (m) return { kind: m[1], code: m[2], opp: { pct: +m[3], points: +m[4], name: fromHex(m[5]) || 'صاحبك' }, tag: m[6], cfg: m[7] ? { mask: parseInt(m[7], 36), n: Math.min(100, Math.max(1, +m[8])), t: +m[9] } : null };
   m = h.match(/^#c-([a-z0-9]{6})$/);
   if (m) return { kind: 'c', code: m[1], opp: null, tag: 'e' };
