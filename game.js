@@ -333,7 +333,7 @@ function raceHTML() {
   const lead = ps.length > 1 && ps[0].pts > ps[1].pts;
   return ps.map((p, k) => `<div class="rrow ${p.me ? 'me' : ''}"><span class="rn" dir="auto">${k === 0 && lead ? '1. ' : ''}${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span><span class="meter"><i style="width:${100 * p.pts / max}%"></i></span><span class="rp">${p.pts}</span><span class="note">${p.ph === 'done' ? 'خلص' : p.ph === 'play' ? 'سؤال ' + Math.min(p.i + 1, p.tot || p.i + 1) + (p.tot ? '/' + p.tot : '') : 'ينتظر'}</span></div>`).join('');
 }
-function liveLink() { return ART_URL + '#m-' + live.code; }
+function liveLink() { return ART_URL + '?r=' + live.code; }
 function renderLobby() {
   if (!live) return goHome();
   const ps = players(), others = ps.filter(p => !p.me), h = hostOf();
@@ -341,12 +341,14 @@ function renderLobby() {
   if (live.st === 'connecting') body = '<p class="note">جاري الاتصال…</p>';
   else if (live.st === 'none' || live.st === 'lost') body = live.host
     ? `<p>${live.st === 'lost' ? 'انقطع الاتصال.' : 'ما قدرت أفتح الغرفة.'} تأكد إن النت شغال وجرب مرة ثانية.</p><button class="primary" data-go="setup">جرب مرة ثانية</button>`
-    : `<p>${live.st === 'lost' ? 'انقطع الاتصال بصاحبك.' : 'الغرفة مو مفتوحة الحين.'}</p><p class="note">لازم صاحبك يكون فاتح الغرفة بنفس الوقت. قول له يفتح «العب ضده الحين» ويرسل لك رابط جديد.</p><button class="primary" id="liveretry">جرب مرة ثانية</button>`;
+    : `<p>${live.st === 'lost' ? 'انقطع الاتصال بصاحبك.' : 'ما لقيت غرفة بالكود ' + esc(live.code) + '.'}</p><p class="note">تأكد من الكود، ولازم صاحبك يكون فاتح الغرفة بنفس الوقت.</p><div class="row" style="justify-content:center"><button class="primary" id="liveretry">جرب مرة ثانية</button><button data-go="join">اكتب كود ثاني</button></div>`;
   else if (live.host) {
-    const msg = `تعال العب ضدي الحين بـ ${cur().title}! افتح الرابط واكتب اسمك، وأبدأ أول ما تدخل:
-${liveLink()}`;
-    body = `<div class="steps"><span class="${others.length ? 'done' : 'now'}">1. ادز له اللينك</span><span class="${others.length ? 'done' : ''}">2. ينتظر يدخل</span><span class="${others.length ? 'now' : ''}">3. اضغط ابدأ</span></div>
-      <div class="row" style="justify-content:center"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">أرسل بالواتساب</a><button data-copy="${esc(msg)}">انسخ الرابط</button></div>
+    const msg = `تعال العب ضدي الحين بـ ${cur().title}!
+افتح finals-game.vercel.app واضغط «ادخل بكود» واكتب الكود: ${live.code}
+أو افتح الرابط على طول: ${liveLink()}`;
+    body = `<div class="bigcode"><span class="note">الكود</span><b dir="ltr">${esc(live.code)}</b><span class="note">صاحبك يفتح <b dir="ltr">finals-game.vercel.app</b> ويضغط «ادخل بكود»</span></div>
+      <div class="steps"><span class="${others.length ? 'done' : 'now'}">1. عطه الكود</span><span class="${others.length ? 'done' : ''}">2. ينتظر يدخل</span><span class="${others.length ? 'now' : ''}">3. اضغط ابدأ</span></div>
+      <div class="row" style="justify-content:center"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">أرسل بالواتساب</a><button data-copy="${esc(live.code)}">انسخ الكود</button></div>
       <div class="chips" style="justify-content:center">${cfgParts(live.cfg).map(t => `<span class="cfgline" dir="auto">${esc(t)}</span>`).join('')}</div>
       <div class="plist">${ps.map(p => `<span class="pl ${p.me ? 'me' : ''}" dir="auto">${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span>`).join('')}${others.length ? '' : '<span class="pl wait">بانتظار صاحبك…</span>'}</div>
       <button class="primary go" id="livego" ${others.length ? '' : 'disabled'}>${others.length ? 'ابدأ اللعب (' + ps.length + ' لاعبين)' : 'بانتظار أحد يدخل'}</button>`;
@@ -356,14 +358,14 @@ ${liveLink()}`;
       <div class="plist">${ps.map(p => `<span class="pl ${p.me ? 'me' : ''}" dir="auto">${esc(p.nm)}${p.me ? ' (أنت)' : ''}</span>`).join('')}</div>
       <p class="pulse">أول ما ${h ? esc(h.nm) : 'صاحبك'} يضغط ابدأ، تبدأ اللعبة عندك على طول</p>`;
   }
-  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">لعب مباشر</p><h1>${live.host ? 'غرفتك جاهزة' : 'دخلت الغرفة'}</h1>${body}<button class="ghost" data-go="home">طلع</button></div></div></main>`;
+  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">لعب مباشر</p><h1>${live.host ? 'غرفتك جاهزة' : live.st === 'none' || live.st === 'lost' ? 'ما قدرت تدخل' : live.st === 'connecting' ? 'جاري الدخول…' : 'دخلت الغرفة'}</h1>${body}<button class="ghost" data-go="home">طلع</button></div></div></main>`;
 }
 function leaveLive() { if (live && live.rm) live.rm.leave().catch(() => {}); live = null; }
 
 // ---------- rendering ----------
 function render() {
   hdr(); clearInterval(timerId);
-  const f = { home: renderHome, quiz: renderQuiz, result: renderResult, learn: renderLearn, code: renderCode, board: renderBoard, add: renderAdd, name: renderName, invite: renderInvite, reply: renderReply, setup: renderSetup, lobby: renderLobby }[view] || renderHome;
+  const f = { home: renderHome, quiz: renderQuiz, result: renderResult, learn: renderLearn, code: renderCode, board: renderBoard, add: renderAdd, name: renderName, invite: renderInvite, reply: renderReply, setup: renderSetup, lobby: renderLobby, join: renderJoin }[view] || renderHome;
   f();
 }
 const GROUPS = { grammar: 'القواعد', exam: 'أقسام الامتحان', vocab: 'الكلمات', custom: 'الأقسام' };
@@ -382,7 +384,8 @@ function renderHome() {
     <h1>${pname ? 'هلا ' + esc(pname) + '!' : esc(L.title)}</h1><p>${esc(L.sub)}. فاهم <b style="color:var(--sun)">${total}%</b> من المادة. جاوب، افهم الشرح، وجمّع نقاط.</p>
     <div class="big">
       <button class="b1" data-start="quick"><b>العب</b><span>20 سؤال منوع من كل المادة</span></button>
-      <button class="b2" data-go="setup"><b>تحدى صاحبك</b><span>العب وأرسل له الرابط بالواتساب</span></button>
+      <button class="b2" data-go="setup"><b>تحدى صاحبك</b><span>افتح غرفة وعطه الكود</span></button>
+      <button class="b3" data-go="join"><b>ادخل بكود</b><span>صاحبك عطاك كود؟ اكتبه هني</span></button>
       <button class="b4" data-start="miss" ${mcount ? '' : 'disabled'}><b>راجع أخطائك</b><span>${mcount ? mcount + ' سؤال غلطت فيه' : 'ما عندك أخطاء للحين'}</span></button>
     </div></div>${heroArt()}</div></section>
   <main>
@@ -517,6 +520,16 @@ function renderSetup() {
 }
 function saveSetup() { ls.set('setup', setup); renderSetupKeep(); }
 function renderSetupKeep() { const y = scrollY; const nmv = ($('#nm') || {}).value; renderSetup(); if (nmv != null) $('#nm').value = nmv; scrollTo(0, y); }
+function renderJoin() {
+  app.innerHTML = `<main><div class="quiz"><div class="card invite"><p class="kick">لعب مباشر</p><h1>ادخل بكود</h1>
+    <p class="note">اكتب الكود اللي عطاك إياه صاحبك (5 أرقام)</p>
+    <input id="rcode" class="codein" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="00000" dir="ltr">
+    <label class="note" for="nm" style="display:block;margin-top:14px">اسمك</label>
+    <input id="nm" value="${esc(pname)}" placeholder="اكتب اسمك" maxlength="20">
+    <button class="primary go" id="joinroom" style="width:100%;margin-top:14px">ادخل</button>
+    <button class="ghost" data-go="home">رجوع</button></div></div></main>`;
+  setTimeout(() => { const c = $('#rcode'); if (c) c.focus(); }, 50);
+}
 function renderCode() {
   app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">عندي كود تحدي</h2><button data-go="home">رجوع</button></div>
     <div class="card"><p class="note">إذا صاحبك أرسل لك كود بدل الرابط، اكتبه هني.</p><div class="row"><input id="cc" class="en" maxlength="6" placeholder="k7m2pq" style="flex:1;min-width:140px"><button class="primary" id="joinc">العب التحدي</button></div></div></div></main>`;
@@ -615,7 +628,13 @@ document.addEventListener('click', async e => {
   if (b.id === 'golive') {
     if (!setName($('#nm').value)) { toast('اكتب اسمك أول'); return $('#nm').focus(); }
     if (!maskIds(setup.mask).length) return toast('اختار فئة وحدة على الأقل');
-    return liveJoin(newCode(), true, { mask: setup.mask, n: setup.n, t: setup.t });
+    return liveJoin(String(10000 + Math.floor(Math.random() * 90000)), true, { mask: setup.mask, n: setup.n, t: setup.t });
+  }
+  if (b.id === 'joinroom') {
+    const c = ($('#rcode').value || '').replace(/\D/g, '');
+    if (c.length !== 5) { toast('الكود 5 أرقام'); return $('#rcode').focus(); }
+    if (!setName($('#nm').value)) { toast('اكتب اسمك أول'); return $('#nm').focus(); }
+    leaveLive(); return liveJoin(c, false);
   }
   if (b.id === 'liveretry') { const c = live && live.code; leaveLive(); return c ? liveJoin(c, false) : goHome(); }
   if (b.id === 'livego' || b.id === 'liveagain') { if (!live) return; live.rd++; return startLive(); }
@@ -655,6 +674,8 @@ document.addEventListener('keydown', e => {
   if (!q.done) { const k = '12345'.indexOf(e.key) >= 0 ? '12345'.indexOf(e.key) : 'abcde'.indexOf(e.key.toLowerCase()); if (k >= 0 && k < q.opts.length) answer(k); }
 });
 function route() {
+  const qr = location.search.match(/[?&]r=(\d{5})\b/);
+  if (qr) { history.replaceState(null, '', location.pathname); if (live && live.code === qr[1]) return; leaveLive(); return needName(() => liveJoin(qr[1], false)); }
   const m = location.hash.match(/^#m-([a-z0-9]{6})$/);
   if (m) { if (live && live.code === m[1]) return; leaveLive(); return needName(() => liveJoin(m[1], false)); }
   const h = parseHash();
@@ -666,5 +687,5 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 render();
-if (parseHash() || /^#m-/.test(location.hash)) route(); else if (!pname) { afterName = goHome; view = 'name'; render(); }
+if (parseHash() || /^#m-/.test(location.hash) || /[?&]r=\d{5}/.test(location.search)) route(); else if (!pname) { afterName = goHome; view = 'name'; render(); }
 }
