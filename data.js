@@ -4,12 +4,12 @@ window.LESSON_ENG = (function () {
   const V = {};
   // word | meaning | example with [word] | Arabic translation | other forms
   V[1] = `circulation|الدورة الدموية|Exercise improves blood [circulation].|الرياضة تحسن الدورة الدموية.|
-coordination|التناسق والتحكم بالحركة|Lack of sleep affects your [coordination].|قلة النوم تأثر على تناسق حركتج.|
+coordination|التناسق والتحكم بالحركة|Lack of sleep affects your [coordination].|قلة النوم تأثر على تناسق حركتك.|
 cellular repair|إصلاح الخلايا|[Cellular repair] happens while we sleep.|إصلاح الخلايا يصير واحنا نايمين.|
 fatigue|تعب شديد|She felt extreme [fatigue] after a long shift.|حست بتعب شديد بعد شفت طويل.|
 alertness|اليقظة والانتباه|Coffee increases [alertness].|القهوة تزيد الانتباه.|
 demand|حاجة أو طلب قوي|Exercise increases the body's [demand] for oxygen.|الرياضة تزيد حاجة الجسم للأكسجين.|
-influence|تأثير / يأثر|Stress can [influence] your health.|التوتر ممكن يأثر على صحتج.|
+influence|تأثير / يأثر|Stress can [influence] your health.|التوتر ممكن يأثر على صحتك.|
 conserve|يحافظ على / يوفر|The body [conserves] energy during sleep.|الجسم يوفر طاقته وقت النوم.|
 infection|التهاب أو عدوى|The wound developed an [infection].|الجرح صار فيه التهاب.|
 activate|يفعّل أو يشغّل|Exercise [activates] the muscles.|الرياضة تشغّل العضلات.|
@@ -17,20 +17,20 @@ release|يفرز أو يطلق|The brain [releases] hormones during sleep.|ال�
 constantly|باستمرار|The heart works [constantly].|القلب يشتغل باستمرار.|
 convert|يحوّل|The body [converts] food into energy.|الجسم يحوّل الأكل لطاقة.|
 adjust|يعدّل|The doctor [adjusted] the medication dose.|الدكتور عدّل جرعة الدوا.|
-restore|يرجّع الشي لحالته الطبيعية|Rest helps [restore] your energy.|الراحة تساعد ترجّع طاقتج.|
+restore|يرجّع الشي لحالته الطبيعية|Rest helps [restore] your energy.|الراحة تساعد ترجّع طاقتك.|
 rely on|يعتمد على|Patients [rely on] nurses for care.|المرضى يعتمدون على الممرضات بالرعاية.|
-metabolism|الأيض (حرق الطاقة)|Exercise speeds up your [metabolism].|الرياضة تسرّع الأيض عندج.|
+metabolism|الأيض (حرق الطاقة)|Exercise speeds up your [metabolism].|الرياضة تسرّع الأيض عندك.|
 motivation|الحماس أو الدافع|He lost his [motivation] to exercise.|راح حماسه للرياضة.|
 complicated|معقد|The surgery was [complicated].|العملية كانت معقدة.|
 rapid|سريع|The patient had a [rapid] heartbeat.|المريض كانت نبضات قلبه سريعة.|rapidly (adv.)
 temporary|مؤقت|The pain is only [temporary].|الألم مؤقت بس.|
 tremble|يرجف|Her hands [trembled] from the cold.|إيدينها رجفت من البرد.|
 weaken|يضعف|Lack of sleep [weakens] the immune system.|قلة النوم تضعف المناعة.|
-intake|الكمية اللي ياكلها أو يشربها الشخص|Reduce your sugar [intake].|قللي كمية السكر اللي تاكلينها.|
-disrupt|يخرب أو يقطع شي طبيعي|Noise can [disrupt] your sleep.|الإزعاج ممكن يخرب نومج.|
+intake|الكمية اللي ياكلها أو يشربها الشخص|Reduce your sugar [intake].|قلل كمية السكر اللي تاكلها.|
+disrupt|يخرب أو يقطع شي طبيعي|Noise can [disrupt] your sleep.|الإزعاج ممكن يخرب نومك.|
 sore throat|ألم بالحلق|He has a [sore throat] and can't swallow.|عنده ألم بالحلق وما يقدر يبلع.|
 noticeable|ملحوظ أو واضح|There was a [noticeable] improvement.|كان في تحسن واضح.|`;
-  V[2] = `immediately|فورًا|Call the doctor [immediately].|اتصلي بالدكتور فورًا.|
+  V[2] = `immediately|فورًا|Call the doctor [immediately].|اتصل بالدكتور فورًا.|
 involuntary|لا إرادي|Blinking is an [involuntary] action.|رمشة العين حركة لا إرادية.|
 process|يعالج المعلومات أو يفهمها|The brain [processes] information quickly.|المخ يعالج المعلومات بسرعة.|
 respond|يستجيب|The body [responds] to pain.|الجسم يستجيب للألم.|
@@ -65,15 +65,15 @@ disoriented|تايه، ما يدري وين هو|After surgery, he felt [disorie
 dramatic|مفاجئ وكبير|There was a [dramatic] change in his health.|صار تغير كبير ومفاجئ في صحته.|
 mentally stimulating|ينشّط العقل|Reading is [mentally stimulating].|القراءة تنشّط العقل.|
 progress|يتقدم أو يتطور|The disease [progresses] slowly.|المرض يتطور ببطء.|
-dignity|الكرامة|Treat patients with [dignity].|عاملي المرضى بكرامة.|
+dignity|الكرامة|Treat patients with [dignity].|عامل المرضى بكرامة.|
 resilience|القدرة على التعافي من الصعاب|She showed great [resilience].|بيّنت قوة تحمل كبيرة.|resilient (adj.)`;
   V[3] = `take for granted|ما يقدّر الشي لأنه متعود عليه|We [take] our health [for granted].|احنا ما نقدّر صحتنا لأننا متعودين عليها.|
 network|شبكة|The body has a [network] of blood vessels.|الجسم فيه شبكة من الأوعية الدموية.|
 pressure|ضغط|High blood [pressure] is dangerous.|ضغط الدم العالي خطير.|
 mechanism|آلية|Sweating is a cooling [mechanism].|العرق آلية تبريد.|
 range|مدى أو نطاق|His blood pressure is within the normal [range].|ضغطه ضمن النطاق الطبيعي.|
-define|يعرّف|Can you [define] this word?|تقدرين تعرّفين هالكلمة؟|
-estimate|يقدّر تقريبًا|[Estimate] how much water you drink daily.|قدّري تقريبًا كم تشربين ماي باليوم.|
+define|يعرّف|Can you [define] this word?|تقدر تعرّف هالكلمة؟|
+estimate|يقدّر تقريبًا|[Estimate] how much water you drink daily.|قدّر تقريبًا كم تشرب ماي باليوم.|
 affect|يأثر على|Smoking [affects] the lungs.|التدخين يأثر على الرية.|
 require|يحتاج أو يتطلب|This surgery [requires] a specialist.|هالعملية تحتاج أخصائي.|
 aspect|جانب|Sleep is an important [aspect] of health.|النوم جانب مهم من الصحة.|
@@ -87,7 +87,7 @@ significant|كبير أو مهم|There was a [significant] improvement.|كان �
 evidence|دليل|The tests provided [evidence] of infection.|الفحوصات أعطت دليل على وجود التهاب.|
 trace|يتتبع الأصل|Doctors [traced] the illness to bad food.|الدكاترة تتبعوا المرض ولقوا سببه أكل خربان.|
 source|مصدر|Fruit is a good [source] of vitamins.|الفواكه مصدر زين للفيتامينات.|
-consume|يستهلك (ياكل أو يشرب)|Don't [consume] too much sugar.|لا تاكلين سكر وايد.|
+consume|يستهلك (ياكل أو يشرب)|Don't [consume] too much sugar.|لا تاكل سكر وايد.|
 conclude|يستنتج|The doctor [concluded] it was an allergy.|الدكتور استنتج إنها حساسية.|
 confirm|يأكد|The X-ray [confirmed] the fracture.|الأشعة أكدت الكسر.|
 modify|يعدّل لتحسين|He [modified] his diet.|عدّل أكله.|
@@ -98,10 +98,10 @@ ultimately|في النهاية|[Ultimately], he recovered.|في النهاية �
   V[4] = `framework|هيكل أو إطار أساسي|Hospitals follow a [framework] of rules.|المستشفيات تمشي على إطار من القوانين.|
 comprise|يتكون من (بدون of)|The team [comprises] five doctors.|الفريق يتكون من خمس دكاترة.|
 vulnerable|معرّض للأذى أو ضعيف|Older adults are [vulnerable] to fractures.|كبار السن معرضين للكسور.|
-contract|(1) العضلة تنقبض (2) يلتقط مرض|Muscles [contract] when you lift weights.|العضلات تنقبض لما تشيلين أوزان.|
-flex|يثني المفصل|[Flex] your arm at the elbow.|اثني يدج عند الكوع.|
-extend|يمد أو يفرد|[Extend] your leg straight.|مدّي رجلج عدل.|
-rotate|يلف أو يدوّر|[Rotate] your shoulder slowly.|لفّي كتفج بشويش.|
+contract|(1) العضلة تنقبض (2) يلتقط مرض|Muscles [contract] when you lift weights.|العضلات تنقبض لما تشيل أوزان.|
+flex|يثني المفصل|[Flex] your arm at the elbow.|اثن يدك عند الكوع.|
+extend|يمد أو يفرد|[Extend] your leg straight.|مدّ رجلك عدل.|
+rotate|يلف أو يدوّر|[Rotate] your shoulder slowly.|لفّ كتفك بشويش.|
 fracture|كسر بالعظم|The X-ray showed a [fracture].|الأشعة بيّنت كسر.|
 phase|مرحلة|He is in the first [phase] of recovery.|هو في أول مرحلة من التعافي.|
 restrict|يحدد أو يضيّق|The cast [restricts] arm movement.|الجبس يقيّد حركة اليد.|
@@ -115,7 +115,7 @@ prospect|احتمال بالمستقبل|The [prospect] of recovery is good.|ا�
 experimental|تجريبي|This is an [experimental] treatment.|هذا علاج تجريبي.|
 injection|إبرة|The nurse gave him an [injection].|الممرضة عطته إبرة.|
 assessment|تقييم|The therapist did a full [assessment].|المعالج سوى تقييم كامل.|
-abandon|يتخلى عن أو يترك|Don't [abandon] your treatment early.|لا تتركين علاجج بدري.|
+abandon|يتخلى عن أو يترك|Don't [abandon] your treatment early.|لا تترك علاجك بدري.|
 mobility|القدرة على الحركة|Exercise improves [mobility].|الرياضة تحسن القدرة على الحركة.|`;
   V[5] = `absorb|يمتص / يستوعب (يفهم)|The small intestine [absorbs] most nutrients from food.|الأمعاء الدقيقة تمتص أغلب العناصر الغذائية من الأكل.|absorption (n.)
 accurate|دقيق / صحيح بالتفاصيل|[Accurate] test results are important for a correct diagnosis.|نتايج الفحص الدقيقة مهمة عشان يكون التشخيص صح.|accurately (adv.), accuracy (n.)
@@ -195,9 +195,9 @@ investigate|يبحث ويدرس السبب|Doctors [investigate] the cause of th
 conduct|يجري / ينظّم (نشاط أو دراسة)|The team [conducted] a study on diabetes.|الفريق أجرى دراسة عن السكري.|
 series|سلسلة (أشياء متشابهة ورا بعض)|The patient had a [series] of blood tests.|المريض سوى سلسلة فحوصات دم.|
 impact|تأثير قوي|Exercise has a positive [impact] on health.|الرياضة لها تأثير إيجابي على الصحة.|
-prior|سابق / قبل (prior to = قبل)|Stop eating [prior] to the test.|وقفي الأكل قبل الفحص.|
+prior|سابق / قبل (prior to = قبل)|Stop eating [prior] to the test.|وقف الأكل قبل الفحص.|
 evaluate|يقيّم بعد تفكير|The doctor [evaluated] the patient's condition.|الدكتور قيّم حالة المريض.|evaluation (n.)
-appropriate|مناسب|Choose an [appropriate] treatment.|اختاري علاج مناسب.|appropriately (adv.)
+appropriate|مناسب|Choose an [appropriate] treatment.|اختار علاج مناسب.|appropriately (adv.)
 achieve|يحقق (بعد جهد)|She [achieved] good control of her blood sugar.|حققت تحكم زين بسكر الدم.|achievement (n.)`;
 
   const UNIT_NAMES = { 1: 'الجسم والمهن الصحية', 2: 'الجهاز العصبي', 3: 'القلب والدورة الدموية', 4: 'العظام والعضلات', 5: 'الجهاز الهضمي', 6: 'جهاز المناعة', 7: 'الجهاز التنفسي', 8: 'الغدد الصماء' };
@@ -266,7 +266,7 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     ["At the beginning of each shift, the nurse ___ the patients' records.", ["checks", "is checked", "are checked", "check"], "الممرضة تقدر تشيك بنفسها ← Active، وبعد الفراغ اسم (the records)، والفاعل مفرد ← checks."],
     ["The medication schedule ___ by the doctor.", ["is reviewed", "reviews", "are reviewed", "reviewed"], "الجدول ما يراجع نفسه، وبعد الفراغ by + شخص ← Passive، ومفرد ← is reviewed."],
     ["The instruments ___ carefully before surgery.", ["are sterilized", "sterilize", "is sterilized", "sterilized"], "الأدوات ما تعقم نفسها، وبعد الفراغ بس carefully ← Passive، وجمع ← are."],
-    ["The patient ___ the medicine every morning.", ["receives", "is received", "are received", "receive"], "فخ! المريض يستلم (receive) بنفسه ← Active. لا تحسبين المريض دايمًا Passive."],
+    ["The patient ___ the medicine every morning.", ["receives", "is received", "are received", "receive"], "فخ! المريض يستلم (receive) بنفسه ← Active. لا تحسب المريض دايمًا Passive."],
     ["Blood ___ by the heart.", ["is pumped", "pumps", "are pumped", "is pump"], "الدم ما يضخ نفسه + by ← Passive. blood ما ينعد ← مفرد دايمًا ← is pumped."],
     ["The samples ___ to the laboratory yesterday.", ["were sent", "are sent", "was sent", "were send"], "yesterday ← ماضي، العينات ما ترسل نفسها ← Passive، جمع ← were + V3 (sent)."],
     ["The heart ___ of four chambers.", ["consists", "is consisted", "are consisted", "consist"], "consist (of) ما لها Passive أبدًا. القلب مفرد ← consists."],
@@ -287,7 +287,7 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     ["Choose the correct passive: The doctor examined the patient who had a fever.", ["The patient who had a fever was examined by the doctor.", "The patient who had a fever is examined by the doctor.", "The patient who had a fever examined the doctor.", "The patient who had a fever were examined by the doctor."], "الجملة ماضي ← was. والـ adjective clause (who had a fever) ينتقل مع اسمه وما يتغير."],
     ["Choose the correct passive: The patient follows the instructions.", ["The instructions are followed by the patient.", "The instructions is followed by the patient.", "The patient is followed by the instructions.", "The instructions followed by the patient."], "المفعول instructions جمع ← are followed by."],
     ["Choose the correct passive: The cough lasts for two weeks.", ["Not possible", "Two weeks are lasted by the cough.", "The cough is lasted for two weeks.", "The cough was lasted for two weeks."], "last (يستمر) ما له مفعول ← Not possible.", 0],
-    ["Choose the correct passive: The nurses examine patients who have breathing problems every morning.", ["Patients who have breathing problems are examined by the nurses every morning.", "Patients who have breathing problems is examined by the nurses every morning.", "Patients who have breathing problems examine the nurses every morning.", "Patients who have breathing problems examine by the nurses every morning."], "شيكي: المفعول صار بالبداية؟ are صح (جمع)؟ فيه V3؟ المعنى ما انعكس؟"],
+    ["Choose the correct passive: The nurses examine patients who have breathing problems every morning.", ["Patients who have breathing problems are examined by the nurses every morning.", "Patients who have breathing problems is examined by the nurses every morning.", "Patients who have breathing problems examine the nurses every morning.", "Patients who have breathing problems examine by the nurses every morning."], "شيك: المفعول صار بالبداية؟ are صح (جمع)؟ فيه V3؟ المعنى ما انعكس؟"],
     ["Which verb can NOT be passive?", ["happen", "examine", "record", "treat"], "happen ما له مفعول ← ما يصير Passive."],
     ["Which verb can NOT be passive?", ["seem", "sterilize", "monitor", "measure"], "seem / appear ما لهم مفعول."],
     ["Which verb can NOT be passive?", ["recover", "check", "test", "label"], "recover (يتعافى) ما له مفعول."],
@@ -309,7 +309,7 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     ["Measles ___ quickly.", ["spreads", "spread", "are spreading", "have spread"], "measles مفرد حتى لو فيها s."],
     ["The samples from the clinic ___ tested daily.", ["are", "is", "was", "be"], "فاعل الـ Passive: be يمشي مع الـ head (samples جمع)."],
     ["When patients exercise outside, the cold air ___ breathing hard.", ["makes", "make", "are making", "have made"], "الـ adverb clause مو الفاعل. اقفزي بعد الفاصلة: the cold air مفرد."],
-    ["There ___ many patients here.", ["are", "is", "was", "has"], "There مو الفاعل، شوفي اللي بعد الفعل: many patients جمع."],
+    ["There ___ many patients here.", ["are", "is", "was", "has"], "There مو الفاعل، شوف اللي بعد الفعل: many patients جمع."],
     ["There ___ a lot of blood.", ["was", "were", "are", "have"], "blood ما ينعد ← مفرد ← was."],
     ["There ___ a few cases of measles.", ["were", "was", "is", "has"], "cases جمع ← were."],
     ["Every patient ___ the plan.", ["follows", "follow", "are following", "have followed"], "every / each + مفرد ← فعل مفرد."],
@@ -358,7 +358,7 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     ["The patients are monitored closely, ___ allows doctors to respond quickly.", ["which", "that", "who", "what"], ", which ممكن ترجع لكامل الجملة. ما نستخدم that هنا."],
     ["Patients who have a fever ___ rest.", ["need", "needs", "is needing", "has needed"], "الاسم مع الـ clause صار فاعل ← الفعل مع Patients (جمع)."],
     ["Choose the correct sentence:", ["The spleen, which is located on the left side, filters blood.", "The spleen, that is located on the left side, filters blood.", "The spleen which is located on the left side, filters blood.", "The spleen, which it is located on the left side, filters blood."], ", that غلط / فاصلة وحدة ناقصة / فاعل زايد (it)."],
-    ["Which is correct?", ["a nurse who works at night", "a nurse who she works at night", "a nurse which works at night", "a nurse, that works at night"], "who نفسها الفاعل، لا تحطين she بعدها."],
+    ["Which is correct?", ["a nurse who works at night", "a nurse who she works at night", "a nurse which works at night", "a nurse, that works at night"], "who نفسها الفاعل، لا تحط she بعدها."],
     ["Choose the correct sentence:", ["Only the patients who have a referral can see the specialist.", "Only the patients, who have a referral, can see the specialist.", "Only the patients, that have a referral, can see the specialist.", "Only the patients which have a referral can see the specialist."], "Only the / Every / All the + اسم + who ← تحديدية بدون فاصلة."],
     ["When do we put commas around an adjective clause?", ["لما الاسم معروف والمعلومة زيادة (non-restrictive)", "لما المعلومة ضرورية عشان نعرف أي واحد نقصد", "دايمًا مع that", "لما قبل الاسم a / an"], "غطي الـ clause واسألي: أعرف عن منو نتكلم؟ إي ← إضافية ← فواصل."],
     ["A medicine ___ reduces fever is called an antipyretic.", ["that", "who", "what", "whom"], "a/an + اسم ← غالبًا تحديدية بدون فاصلة. شي ← that / which."],
@@ -497,7 +497,7 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     ["The iodine in the two cups make the stomach clear.", ["in", "two cups", "make", "the stomach", "No error"], "makes ← iodine مفرد (اشطبي in the two cups).", 2],
     ["The patients are monitored closely, that allows doctors to respond quickly.", ["are monitored", "closely", ", that allows", "to respond", "No error"], ", which allows ← that مع فاصلة دايمًا غلط.", 2],
     ["The therapist checks the level, and records it.", ["checks", "the level", ", and records", "it", "No error"], "فعلين لنفس الفاعل ← بدون فاصلة.", 2],
-    ["Many workers have neck injuries so clinicians need to be careful.", ["have", "neck injuries", "injuries so clinicians", "to be careful", "No error"], "جملتين كاملتين ← فاصلة قبل so.", 2],
+    ["Many workers have neck injuries so clinicians need to be careful.", ["Many workers", "have", "injuries so clinicians", "to be careful", "No error"], "جملتين كاملتين ← فاصلة قبل so.", 2],
     ["The patient discharged the next day.", ["The patient", "discharged", "the next", "day", "No error"], "was discharged ← be ناقص بالـ Passive (المريض ما طلّع نفسه).", 1],
     ["The temperature was 39°C yesterday. The doctor examines her.", ["was", "39°C", "yesterday", "examines", "No error"], "examined ← فيه كلمة ماضي، كل الأفعال ماضي.", 3],
     ["The nurse gave the family many information about the surgery.", ["gave", "the family", "many information", "about the surgery", "No error"], "much information ← information ما ينعد.", 2],
@@ -521,21 +521,21 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     ["(Passive A) What happens to the airways during an asthma attack?", ["They become inflamed and narrow.", "They become wider.", "They stop working completely.", "They produce hormones."], "من الجملة الثانية: the airways become inflamed and narrow."],
     ["(Passive A) Why is early intervention important?", ["It can prevent serious complications.", "It cures asthma completely.", "It increases the incidence of asthma.", "It makes the air cleaner."], "آخر جملة: because it can prevent serious complications."],
     ["(Passive A) Where is the incidence of asthma higher?", ["In cities", "In villages", "In hospitals", "In schools"], "The incidence of asthma is higher in cities."],
-    ["(Passive A) In 'which they use at regular intervals', 'they' refers to:", ["patients", "doctors", "inhalers", "airways"], "ارجعي للجملة: Doctors give patients an inhaler, which they (patients) use."],
+    ["(Passive A) In 'which they use at regular intervals', 'they' refers to:", ["patients", "doctors", "inhalers", "airways"], "ارجع للجملة: Doctors give patients an inhaler, which they (patients) use."],
     ["(Passive A) 'This makes breathing difficult.' — 'This' refers to:", ["the narrowing and inflammation of the airways", "the inhaler", "cold air", "the doctor"], "This يرجع للي قبله: airways become inflamed and narrow."],
     ["(Passive A) The word 'trigger' is closest in meaning to:", ["cause", "stop", "cure", "measure"], "trigger = يسبب فجأة."],
     ["(Passive A) The word 'crucial' is closest in meaning to:", ["very important", "dangerous", "optional", "slow"], "crucial = حاسم / مهم جدًا."],
     ["(Passive A) True or False: Asthma can be cured completely.", ["False", "True"], "النص يقول: asthma cannot be cured.", 0],
     ["(Passive A) True or False: Exercise can trigger an asthma attack.", ["True", "False"], "النص: cold air, dust and exercise.", 0],
-    ["(Passive A) True or False: Patients should always take more than the prescribed dose.", ["False", "True"], "النص: they must not exceed the prescribed dose. وانتبهي من always.", 0],
+    ["(Passive A) True or False: Patients should always take more than the prescribed dose.", ["False", "True"], "النص: they must not exceed the prescribed dose. وانتبه من always.", 0],
     ["(Passive B) Why do nurses wash their hands before touching a wound?", ["To stop germs from entering the wound.", "To make the wound heal faster without medicine.", "Because the patient asks them.", "To keep their hands warm."], "النص: to stop germs from entering the wound."],
-    ["(Passive B) 'They' in 'They must also wear gloves' refers to:", ["nurses", "germs", "patients", "wounds"], "ارجعي للجملة اللي قبل: Nurses wash their hands…"],
+    ["(Passive B) 'They' in 'They must also wear gloves' refers to:", ["nurses", "germs", "patients", "wounds"], "ارجع للجملة اللي قبل: Nurses wash their hands…"],
     ["(Passive B) The word 'transmitted' is closest in meaning to:", ["passed from one person to another", "cured quickly", "measured", "prevented"], "transmit = ينقل (مرض)."],
     ["(Passive B) True or False: Only doctors need to wash their hands.", ["False", "True"], "النص يقول all health workers. احذري من only.", 0],
     ["In True/False questions, which words should make you careful?", ["always / never / all / only", "and / but", "the / a", "very / really"], "لو تفصيل وحدة يخالف النص ← False. احذري من always / never / all / only."],
-    ["How do you answer a reference-word question (it / they / this / which)?", ["ارجعي للجملة اللي قبلها، دوري اسم يناسب (مفرد/جمع) وجربيه مكان الكلمة", "جاوبي من معلوماتج العامة", "اختاري أول اسم بالنص", "اختاري أقرب فعل للكلمة"], "حطي جوابج مكان الكلمة وشوفي إذا المعنى يمشي."],
-    ["How do you answer a vocabulary-in-context question?", ["اقري الجملة قبل وبعد، وجربي كل خيار مكان الكلمة بنفس نوع الكلمة", "اختاري أطول كلمة", "اختاري الكلمة اللي شكلها قريب", "جاوبي بدون ما ترجعين للنص"], "نفس نوع الكلمة (فعل / اسم / صفة)."],
-    ["What's the best first step in the reading section?", ["اقري الأسئلة أول وحطي خط تحت المعلومات المهمة", "اقري النص مرتين بسرعة بدون الأسئلة", "جاوبي من معلوماتج", "ابدي بآخر سؤال"], "الأسئلة أول + ملاحظات وانتي تقرين."],
+    ["How do you answer a reference-word question (it / they / this / which)?", ["ارجع للجملة اللي قبلها، دوّر اسم يناسب (مفرد/جمع) وجربه مكان الكلمة", "جاوب من معلوماتك العامة", "اختار أول اسم بالنص", "اختار أقرب فعل للكلمة"], "حط جوابك مكان الكلمة وشوف إذا المعنى يمشي."],
+    ["How do you answer a vocabulary-in-context question?", ["اقرا الجملة قبل وبعد، وجرب كل خيار مكان الكلمة بنفس نوع الكلمة", "اختار أطول كلمة", "اختار الكلمة اللي شكلها قريب", "جاوب بدون ما ترجع للنص"], "نفس نوع الكلمة (فعل / اسم / صفة)."],
+    ["What's the best first step in the reading section?", ["اقرا الأسئلة أول وحط خط تحت المعلومات المهمة", "اقرا النص مرتين بسرعة بدون الأسئلة", "جاوب من معلوماتك", "ابدأ بآخر سؤال"], "الأسئلة أول + ملاحظات وانتي تقرا."],
   ];
   const PASSAGES = {
     'Passive A': "Asthma is a chronic disease of the airways. During an asthma attack, the muscles around the airways tighten, and the airways become inflamed and narrow. This makes breathing difficult. Many factors can trigger an attack, such as cold air, dust and exercise. Doctors usually give patients an inhaler, which they use at regular intervals. Although asthma cannot be cured, most patients can control it well. They should avoid the things that trigger their attacks, and they must not exceed the prescribed dose. The incidence of asthma is higher in cities, where the air is often polluted. Early intervention is crucial because it can prevent serious complications.",
@@ -597,19 +597,19 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
   ];
 
   const LEARN = {
-    pas: ["Active = الفاعل يسوي الفعل بنفسه: The nurse checks the patient.", "Passive = الفعل ينسوّى فيه: The patient is checked by the nurse.", "Passive = is / are + V3 · بالماضي was / were + V3 · مع modal: modal + be + V3.", "كيف أعرف؟ (1) شوفي الفاعل قبل الفراغ (2) يقدر يسوي الفعل بنفسه؟ إي ← Active، لا ← Passive (3) مفرد وجمع.", "العلامات: by + شخص ← Passive · بعد الفراغ اسم ← Active · بعد الفراغ بس carefully / regularly ← Passive.", "فخ: المريض مو دايمًا Passive (receive / follow = Active).", "التحويل: المفعول بالبداية + is/are/was/were حسب الفاعل الجديد + V3 + by الفاعل القديم. بعد by: I→me, he→him, she→her, we→us, they→them.", "Not possible: أفعال ما لها مفعول: consist (of), seem, appear, happen, occur, disappear, arrive, exist, remain, go, come, recover, sleep, sneeze, develop, die, fall, subside, rise, last.", "اختيار جملة الـ Passive الصح: المفعول صار أول؟ be صح؟ فيه V3؟ المعنى ما انعكس؟"],
-    sva: ["الفعل يمشي مع الكلمة الرئيسية (head noun) مو مع أقرب كلمة.", "اشطبي الزوايد: of… in… from… with… / who… that… which… / أي كلام بين فاصلتين.", "اسم مركب ← آخر اسم هو الـ head (The blood test results are).", "اسم + 's + اسم ← اللي معاه 's مو head.", "كلمة العد هي الـ head: A piece of equipment is / Two bottles of water are.", "X and Y ← جمع. لكن and داخل عبارة of ما يجمّع.", "Uncountable دايمًا مفرد (measles, diabetes, information, blood).", "There is / are ← شوفي اللي بعد الفعل.", "every / each / one of / the number of / the amount of / the department ← مفرد.", "a number of / a majority of / a total of / a percentage of ← جمع. a series / pair / set of ← غالبًا مفرد.", "داخل which / who: الفعل مع الاسم اللي قبلها مباشرة."],
+    pas: ["Active = الفاعل يسوي الفعل بنفسه: The nurse checks the patient.", "Passive = الفعل ينسوّى فيه: The patient is checked by the nurse.", "Passive = is / are + V3 · بالماضي was / were + V3 · مع modal: modal + be + V3.", "كيف أعرف؟ (1) شوف الفاعل قبل الفراغ (2) يقدر يسوي الفعل بنفسه؟ إي ← Active، لا ← Passive (3) مفرد وجمع.", "العلامات: by + شخص ← Passive · بعد الفراغ اسم ← Active · بعد الفراغ بس carefully / regularly ← Passive.", "فخ: المريض مو دايمًا Passive (receive / follow = Active).", "التحويل: المفعول بالبداية + is/are/was/were حسب الفاعل الجديد + V3 + by الفاعل القديم. بعد by: I→me, he→him, she→her, we→us, they→them.", "Not possible: أفعال ما لها مفعول: consist (of), seem, appear, happen, occur, disappear, arrive, exist, remain, go, come, recover, sleep, sneeze, develop, die, fall, subside, rise, last.", "اختيار جملة الـ Passive الصح: المفعول صار أول؟ be صح؟ فيه V3؟ المعنى ما انعكس؟"],
+    sva: ["الفعل يمشي مع الكلمة الرئيسية (head noun) مو مع أقرب كلمة.", "اشطبي الزوايد: of… in… from… with… / who… that… which… / أي كلام بين فاصلتين.", "اسم مركب ← آخر اسم هو الـ head (The blood test results are).", "اسم + 's + اسم ← اللي معاه 's مو head.", "كلمة العد هي الـ head: A piece of equipment is / Two bottles of water are.", "X and Y ← جمع. لكن and داخل عبارة of ما يجمّع.", "Uncountable دايمًا مفرد (measles, diabetes, information, blood).", "There is / are ← شوف اللي بعد الفعل.", "every / each / one of / the number of / the amount of / the department ← مفرد.", "a number of / a majority of / a total of / a percentage of ← جمع. a series / pair / set of ← غالبًا مفرد.", "داخل which / who: الفعل مع الاسم اللي قبلها مباشرة."],
     cmp: ["جملتين كاملتين + فاصلة + أداة ربط (FANBOYS).", "and = إضافة · but = عكس · yet = ومع ذلك · so = نتيجة · or = خيار · for = لأن · nor = ولا.", "جملتين كاملتين (الفاعل مكرر) ← فاصلة. نفس الفاعل وفعلين ← بدون فاصلة.", "فاصلة بدون أداة = comma splice ✗. والفاصلة قبل الأداة مو بعدها.", "ما نكتب أبدًا: Adverb clause, + أداة ربط (Although…, but…)."],
-    adj: ["who للناس · which للأشياء · that للثنين بدون فاصلة.", "Restrictive (تحديدية) ← بدون فاصلة: المعلومة ضرورية لتحديد الاسم.", "Non-restrictive (إضافية) ← بين فاصلتين: الاسم معروف (the heart, Dr. Ali).", ", that = غلط دايمًا.", "a / an + اسم ← غالبًا تحديدية. this / particular ← تحديدية. Only the / Every / All the + اسم + who ← تحديدية.", ", which ممكن ترجع لكامل الجملة.", "who / which / that هي الفاعل ← لا تحطين فاعل ثاني بعدها (who she works ✗).", "الاسم + الـ clause صار فاعل: الفعل يمشي مع الـ head (Patients who have a fever need rest)."],
+    adj: ["who للناس · which للأشياء · that للثنين بدون فاصلة.", "Restrictive (تحديدية) ← بدون فاصلة: المعلومة ضرورية لتحديد الاسم.", "Non-restrictive (إضافية) ← بين فاصلتين: الاسم معروف (the heart, Dr. Ali).", ", that = غلط دايمًا.", "a / an + اسم ← غالبًا تحديدية. this / particular ← تحديدية. Only the / Every / All the + اسم + who ← تحديدية.", ", which ممكن ترجع لكامل الجملة.", "who / which / that هي الفاعل ← لا تحط فاعل ثاني بعدها (who she works ✗).", "الاسم + الـ clause صار فاعل: الفعل يمشي مع الـ head (Patients who have a fever need rest)."],
     adv: ["وقت: when, while, before, after, until, as soon as · سبب: because · عكس: although · مقارنة: whereas / while · شرط: if, unless · هدف: so that.", "الجملة الظرفية بالبداية ← فاصلة بعدها. بالآخر ← بدون فاصلة.", "استثناء: whereas / while / although قبلها فاصلة حتى بالآخر.", "because + السبب ≠ so + النتيجة (قبلها فاصلة).", "so = نتيجة ≠ so that = هدف بدون فاصلة.", "in order to + فعل (نفس الفاعل) · so that + جملة كاملة.", "كل علاقة أداة وحدة: Although… but ✗ · Because… so ✗."],
     pst: ["Present Simple: حقيقة عامة أو روتين (usually, every day).", "Past Simple: شي صار وخلص (yesterday, last week, ago, in 2020).", "إذا فيه كلمة ماضي، كل الأفعال بالجملة ماضي.", "النفي: does not / do not / did not + الفعل بدون أي إضافة.", "Passive: is/are (حاضر) · was/were (ماضي) + V3.", "ed: أغلب الأفعال + ed · تخلص بـ e ← d · ساكن + y ← ied · علة + y ← ed · مقطع واحد ← نضاعف (stopped) · الضغط على آخر مقطع ← نضاعف (admitted) · بالبريطاني l تتضاعف (cancelled)."],
     irr: ["احفظي الأفعال الشاذة: الماضي و V3 (للـ Passive)."],
     qnt: ["Uncountable: سوائل (blood, water, oxygen, insulin), مواد (cotton, gauze), مجموعات (equipment, furniture, money), معلومات (information, advice, evidence, news), أنشطة (research, training, exercise), أمراض (diabetes, measles, pain, fatigue), علوم (anatomy, nutrition, radiation).", "Uncountable: فعل مفرد، بدون a/an، بدون s.", "نعدها بكلمة: a piece of / a drop of / a tube of / a bottle of / a dose of / a bar of. الفعل مع كلمة العد.", "ينعد: many, a few, few, fewer, a number of, several, both, how many.", "ما ينعد: much, a little, little, less, an amount of, a great deal of, how much.", "a few / a little = فيه شوي (إيجابي) · few / little = تقريبًا ما فيه (سلبي).", "الثنين: some, any, all, most, enough, no, a lot of, lots of, plenty of.", "each / every / either / neither + مفرد. every of ✗ ← every one of.", "Most of / Some of: الفعل مع الاسم بعد of."],
     mod: ["can/could = قدرة · may/might/could = احتمال · should = نصيحة · must/have to = لازم · must not = ممنوع · do not have to = مو لازم · can/may = مسموح · must = استنتاج.", "modal + فعل بدون s وبدون to.", "النفي: modal + not + verb · السؤال: modal + subject + verb? (بدون do).", "Passive: modal + be + V3.", "have to مثل الفعل العادي: has to / does not have to / Does he have to…?"],
     art: ["مفرد معدود ← لازم أداة · جمع أو uncountable عام ← Ø.", "أول مرة a/an، ثاني مرة the.", "تعريف ← a/an (A pharmacist is a person who…).", "عضو ما له إلا واحد ← the (the heart).", "الشخص اللي ضمن الإجراء ← the (the surgeon).", "Ordinals ← the first · Superlatives ← the best / the most.", "a / an من النطق: an X-ray, an MRI, an hour / a CT scan, a university, a urine test."],
-    comb: ["(1) شوفي العلاقة: إضافة / عكس / سبب / نتيجة / هدف / وقت / وصف.", "(2) اختاري الأداة المناسبة، أداة وحدة لكل علاقة.", "(3) شيكي الفاصلة حسب نوع الأداة.", "(4) آخر شي: مفرد/جمع، الزمن، الفعل كامل."],
-    err: ["رتبي الشيك: (1) الأفعال: مفرد/جمع، الزمن، did + base، be + V3.", "(2) الـ quantifier يناسب الاسم؟ (3) الفاصلة وأداة الربط.", "(4) uncountable: بدون s وبدون a.", "إذا كل شي صح ← No error. لا تغيرين شي بدون سبب."],
-    read: ["النص عن موضوع صحي: فهم (3) + كلمات إشارة (2) + كلمة من السياق (2) + True/False (3).", "اقري الأسئلة أول وحطي خط تحت المعلومة المهمة.", "جاوبي من النص مو من معلوماتج.", "Reference: ارجعي للجملة اللي قبل، الاسم يناسب مفرد/جمع.", "True/False: تفصيل واحد يخالف ← False. احذري always / never / all / only."],
+    comb: ["(1) شوف العلاقة: إضافة / عكس / سبب / نتيجة / هدف / وقت / وصف.", "(2) اختار الأداة المناسبة، أداة وحدة لكل علاقة.", "(3) شيك الفاصلة حسب نوع الأداة.", "(4) آخر شي: مفرد/جمع، الزمن، الفعل كامل."],
+    err: ["رتبي الشيك: (1) الأفعال: مفرد/جمع، الزمن، did + base، be + V3.", "(2) الـ quantifier يناسب الاسم؟ (3) الفاصلة وأداة الربط.", "(4) uncountable: بدون s وبدون a.", "إذا كل شي صح ← No error. لا تغير شي بدون سبب."],
+    read: ["النص عن موضوع صحي: فهم (3) + كلمات إشارة (2) + كلمة من السياق (2) + True/False (3).", "اقرا الأسئلة أول وحط خط تحت المعلومة المهمة.", "جاوب من النص مو من معلوماتك.", "Reference: ارجع للجملة اللي قبل، الاسم يناسب مفرد/جمع.", "True/False: تفصيل واحد يخالف ← False. احذري always / never / all / only."],
     conf: ["assumption (بدون دليل) ≠ hypothesis (نختبرها)", "persistent (ما يروح) ≠ frequent (يتكرر) ≠ chronic (مزمن لسنين)", "confined (محصور) ≠ exposed (معرّض لشي ضار)", "incidence (معدل حدوث) ≠ duration (المدة) ≠ interval (فترة بين شيئين)", "outcome (النتيجة) ≠ approach (طريقة) ≠ intervention (تدخل طبي)", "minimize (لأقل حد) ≠ eliminate (يشيل بالكامل) ≠ diminish (يضعف مع الوقت)", "induce / trigger (يسبب فجأة) ≠ enhance (يحسّن) ≠ contribute (يساهم)", "detect (يكتشف) ≠ distinguish (يفرّق) ≠ monitor (يراقب)", "initially (بالبداية) ≠ eventually (بالنهاية) ≠ subsequently (بعدين) ≠ primarily (غالبًا)", "considerably (بشكل كبير) ≠ approximately (تقريبًا) ≠ accurately (بدقة)", "vary (يختلف) ≠ fluctuate (يطلع وينزل) ≠ exceed (يتجاوز)"],
     forms: ["الكلمة ممكن تجي بأي شكل: اسم / فعل / صفة / ظرف.", "قبل الاسم ← صفة · بعد الفعل ← ظرف (ly) · بعد the / a / of ← اسم · بعد to / can ← فعل."],
   };
@@ -629,7 +629,8 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
       const unit = Object.keys(vocab).find(k => vocab[k].includes(v));
       const sentence = v.e.replace(/\[([^\]]+)\]/g, '$1');
       const info = (u === 'all' ? `Unit ${unit}\n` : '') + `${sentence}\n${v.t}` + (v.f ? `\nأشكال ثانية: ${v.f}` : '');
-      const ds = pick(pool, 3, rnd, []);
+      const ds = [];
+      for (const d of pick(pool, Math.min(pool.length, 15), rnd, [])) if (ds.length < 3 && !ds.some(x => x.m === d.m || x.w === d.w)) ds.push(d);
       if (t === 0) qs.push({ id: `v${uu}m${i}`, q: `شنو معنى «${v.w}»؟`, o: [v.m, ...ds.map(d => d.m)], x: info });
       else if (t === 1) qs.push({ id: `v${uu}r${i}`, q: `أي كلمة معناها: ${v.m}`, o: [v.w, ...ds.map(d => d.w)], x: info });
       else {
@@ -664,7 +665,7 @@ last|يستمر`.split('\n').map(l => { const [v, m] = l.split('|'); return { v,
     return G[key].map((it, i) => {
       const [q, o, x, a] = it;
       const ctx = key === 'read' ? (q.match(/^\((Passive [AB])\)/) || [])[1] : null;
-      return { id: `${key}${i}`, q: ctx ? q.replace(/^\(Passive [AB]\)\s*/, '') : (key === 'err' ? `حددي الخطأ:\n${q}` : q), o, a: a === undefined ? 0 : a, fixed: a !== undefined, x, ctx: ctx ? PASSAGES[ctx] : null, sent: key === 'err' ? q : null };
+      return { id: `${key}${i}`, q: ctx ? q.replace(/^\(Passive [AB]\)\s*/, '') : (key === 'err' ? `حدد الخطأ:\n${q}` : q), o, a: a === undefined ? 0 : a, fixed: a !== undefined, x, ctx: ctx ? PASSAGES[ctx] : null, sent: key === 'err' ? q : null };
     });
   }
 

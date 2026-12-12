@@ -397,8 +397,23 @@ function renderHome() {
 }
 function qText(q) {
   if (q.sent) {
-    let s = esc(q.sent);
-    q.opts.forEach((o, k) => { if (o.t === 'No error') return; const e = esc(o.t), i = s.indexOf(e); if (i >= 0) s = s.slice(0, i) + `<u>${e}<sub>${'ABCDE'[k]}</sub></u>` + s.slice(i + e.length); });
+    // find each part as a whole phrase in the raw sentence, without overlaps, then build the markup once
+    const raw = q.sent, spans = [];
+    const isW = c => /[A-Za-z0-9°]/.test(c || '');
+    q.opts.forEach((o, k) => {
+      if (o.t === 'No error') return;
+      let from = 0, i;
+      while ((i = raw.indexOf(o.t, from)) >= 0) {
+        const j = i + o.t.length;
+        const edge = (!isW(o.t[0]) || !isW(raw[i - 1])) && (!isW(o.t[o.t.length - 1]) || !isW(raw[j]));
+        if (edge && !spans.some(sp => i < sp.j && j > sp.i)) { spans.push({ i, j, k }); break; }
+        from = i + 1;
+      }
+    });
+    spans.sort((a, b) => a.i - b.i);
+    let s = '', at = 0;
+    for (const sp of spans) { s += esc(raw.slice(at, sp.i)) + `<u>${esc(raw.slice(sp.i, sp.j))}<sub>${'ABCDE'[sp.k]}</sub></u>`; at = sp.j; }
+    s += esc(raw.slice(at));
     return `<p class="note" style="margin:0 0 6px">حدد الجزء الغلط (أو No error)</p><p class="qt en" dir="ltr">${s}</p>`;
   }
   return `<p class="qt" dir="auto">${esc(q.q)}</p>`;
