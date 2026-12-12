@@ -49,7 +49,7 @@ function customLesson(d) {
     gen: () => (s.questions || []).map((q, qi) => ({ id: 'c' + si + 'q' + qi, q: String(q.q || ''), o: (q.o || []).map(String), a: 0, x: String(q.x || '') })).filter(q => q.q && q.o.length >= 2)
   }));
   const ids = sections.map(s => s.id);
-  return { id: d.id, title: String(d.title || 'درس'), sub: String(d.sub || ''), by: String(d.by || ''), sections, exam: [{ from: ids, n: 30, label: 'الكل' }] };
+  return { id: d.id, title: String(d.title || 'درس'), sub: String(d.sub || ''), by: String(d.by || ''), sections, exam: [{ from: ids, n: 30, label: 'الكل' }], raw: d };
 }
 ls.get('mylessons', []).forEach(d => { try { lessons.push(customLesson(d)); } catch (e) {} });
 
@@ -132,7 +132,7 @@ const roomP = Promise.resolve({ join: (name, host) => new Promise(async (resolve
   });
   if (host) peer.on('connection', c => {
     conns.push(c);
-    c.on('open', () => { c.send({ t: 'all', s: state }); ['qs', 'go'].forEach(k => { if (kept[k]) c.send({ t: 'msg', m: kept[k] }); }); if (chatLog.length) c.send({ t: 'msg', m: { k: 'chatlog', list: chatLog } }); });
+    c.on('open', () => { c.send({ t: 'all', s: state }); ['lesson', 'qs', 'go'].forEach(k => { if (kept[k]) c.send({ t: 'msg', m: kept[k] }); }); if (chatLog.length) c.send({ t: 'msg', m: { k: 'chatlog', list: chatLog } }); });
     c.on('data', d => { if (d && d.t === 'chat' && typeof d.text === 'string') return hostChat(c.peer, d.text); if (d && d.t === 'me' && d.p && typeof d.p === 'object') { state[c.peer] = d.p; broadcast(); emit(); } });
     c.on('close', () => { delete state[c.peer]; conns = conns.filter(x => x !== c); broadcast(); emit(); });
   });
@@ -323,6 +323,7 @@ async function liveJoin(code, host, cfg) {
   if (live.rm.onMsg) live.rm.onMsg(onLiveMsg);
   live.rm.onPeers(onLive, () => { if (live) { live.st = 'lost'; if (view === 'lobby') render(); } });
   pres({ nm: pname || 'لاعب', host, ph: 'lobby', rd: 0, cfg: host ? packCfg(cfg) : null });
+  if (host && !cur().builtIn && cur().raw && live.rm.send) live.rm.send({ k: 'lesson', d: cur().raw });
   if (view === 'lobby') render();
 }
 function onLive() {
@@ -337,7 +338,9 @@ function startLive() {
   live.lastRd = live.rd; chatOpen = false;
   start('chal', { code: live.code + 'r' + live.rd, cfg: live.cfg, live: true });
   if (!G || !G.opts.live) return;
-  live.rm.send({ k: 'qs', rd: live.rd, qs: G.qs.map(packQ), timed: G.timed, tlim: G.tlim });
+  if (!cur().builtIn && cur().raw) live.rm.send({ k: 'lesson', d: cur().raw });
+  const secName = id => (cur().sections.find(x => x.id === id) || {}).name;
+  live.rm.send({ k: 'qs', rd: live.rd, qs: G.qs.map(q => ({ ...packQ(q), part: q.part || secName(q.sec) })), timed: G.timed, tlim: G.tlim });
   live.rm.send({ k: 'go', rd: live.rd, i: 0 });
   pres({ ph: 'play', rd: live.rd, i: 0, pts: 0, cor: 0, tot: G.qs.length, cfg: packCfg(live.cfg) });
 }
@@ -351,6 +354,10 @@ function startFromHost(m) {
 function onLiveMsg(m) {
   if (!live || !m) return;
   if (m.k === 'chat') return onChat(m);
+  if (m.k === 'lesson' && m.d && m.d.id && !live.host) {
+    try { const had = lessons.some(l => l.id === m.d.id); const L = saveLesson(m.d); curId = L.id; ls.set('lesson', curId); if (!had) toast('انحفظ عندك درس «' + L.title + '»'); if (view === 'lobby') render(); } catch (e) {}
+    return;
+  }
   if (m.k === 'chatlog' && Array.isArray(m.list)) { chatLog = m.list.slice(-40).map(x => ({ nm: String(x.nm || ''), text: String(x.text || ''), me: x.from === live.rm.id })); return chatRender(); }
   if (live.host) return;
   if (m.k === 'qs' && Array.isArray(m.qs) && m.qs.length && m.rd !== live.lastRd) return startFromHost(m);
@@ -465,7 +472,9 @@ function renderHome() {
     </div></div>${heroArt()}</div></section>
   <main>
     ${recent.length ? `<h2>آخر تحدياتك</h2><div class="grid">${recent.map(([code, c]) => { const w = c.mine.points > c.opp.points ? 'فزت' : c.mine.points < c.opp.points ? 'خسرت' : 'تعادل'; return `<div class="card mini"><b dir="auto">ضد ${esc(c.opp.name)}</b><span>${w} · ${esc(c.mine.points)} مقابل ${esc(c.opp.points)}</span></div>`; }).join('')}</div>` : ''}
-    <div class="row" style="margin-top:18px"><button data-start="exam">اختبار شامل مثل الفاينل (60 سؤال)</button><button data-go="learn">ملخص القواعد</button></div><h2>اختار فئة</h2>
+    <h2 style="margin-top:6px">المادة</h2><div class="chips lessons">${lessons.map(x => `<button class="chip ${x.id === L.id ? 'on' : ''}" data-lesson="${esc(x.id)}" dir="auto">${esc(x.builtIn ? 'English' : x.title)}</button>`).join('')}<button class="chip add" data-go="add">+ أضف ملف</button></div>
+    ${L.builtIn ? '' : `<p class="note">درس أضفته أنت · ${L.sections.reduce((a, s) => a + s.gen().length, 0)} سؤال · <button class="linkbtn" id="delles">احذفه</button></p>`}
+    <div class="row" style="margin-top:18px"><button data-start="exam">اختبار شامل (${L.exam.reduce((a, p) => a + p.n, 0)} سؤال)</button><button data-go="learn">${L.builtIn ? 'ملخص القواعد' : 'الملخص'}</button></div><h2>اختار فئة</h2>
     ${Object.entries(groups).map(([g, ss]) => `<h3 class="gh">${GROUPS[g] || g}</h3><div class="grid">${ss.map(s => { const m = Math.round(mastery(s) * 100); return `<button class="sec ${s.top ? 'hl' : ''}" data-sec="${esc(s.id)}"><span class="t en" dir="auto">${esc(s.name)}</span><span class="meter"><i style="width:${m}%"></i></span><span class="m"><span>فاهمه ${m}%</span><span>${m >= 100 ? 'تمام' : 'ابدأ'}</span></span></button>`; }).join('')}</div>`).join('')}
     <p class="note" style="margin-top:20px">كل جولة تدريب تعطيك أول شي الأسئلة اللي ما جاوبتها صح للحين. لين توصل كل الأقسام 100% تكون غطيت كل شي بالملف.</p>
   </main>`;
@@ -603,8 +612,8 @@ function renderSetup() {
       <p class="note">الجواب الصح = 100 نقطة، والأسرع ياخذ بونص لين 50، والسلسلة الصح بونص لين 50.</p>
     </div>
     <div class="two">
-      <button class="primary go" id="golive" ${avail ? '' : 'disabled'}><b>العب ضده الحين</b><span>ترسل له الرابط، يدخل من بيته، وتلعبون بنفس الوقت</span></button>
-      <button class="go alt" id="gochal" ${avail ? '' : 'disabled'}><b>تحدي يلعبه بوقته</b><span>تلعب أنت الحين وهو يلعب متى ما فضى</span></button>
+      <button class="primary go" id="golive" ${avail ? '' : 'disabled'}><b>العب ضده الحين</b><span>تعطيه الكود، يدخل من بيته، وتلعبون بنفس الوقت</span></button>
+      ${L.builtIn ? `<button class="go alt" id="gochal" ${avail ? '' : 'disabled'}><b>تحدي يلعبه بوقته</b><span>تلعب أنت الحين وهو يلعب متى ما فضى</span></button>` : `<p class="note">الدروس اللي تضيفها تنلعب مباشر بس. أول ما صاحبك يدخل غرفتك، الدرس ينحفظ عنده بعد.</p>`}
     </div>
   </div></main>`;
 }
@@ -649,57 +658,74 @@ async function renderBoard() {
   } catch (e) { el.textContent = 'ما قدرت أحمّل اللوحة.'; }
 }
 let addState = { busy: false, msg: '' };
+const AI_PROMPT = `I want to turn the attached lecture/file into a study quiz game. I must get full marks in the exam, so cover EVERY rule, definition, term, fact, number and example in the file.
+
+Reply with ONLY one \`\`\`json code block (no text before or after it), in exactly this shape:
+{"title":"short title of the subject","sub":"one line in Kuwaiti Arabic saying what it covers","sections":[{"name":"section name","learn":["short summary point in Kuwaiti Arabic"],"questions":[{"q":"question","o":["CORRECT answer","wrong 1","wrong 2","wrong 3"],"x":"short explanation in Kuwaiti Arabic of why it is correct"}]}]}
+
+Rules:
+- Follow the file's own chapters/topics: 3–10 sections.
+- 8–15 multiple-choice questions per section, about 60–120 questions in total.
+- The CORRECT answer is ALWAYS the first item in "o". Wrong options must be believable but clearly wrong.
+- Write questions in the same language as the file. If there are English terms, also add questions asking for their Arabic meaning.
+- 3–6 "learn" points per section summarising what to memorise.
+- Check every answer against the file before you reply.`;
 function renderAdd() {
-  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">أضف درس جديد</h2><button data-go="home">رجوع</button></div>
-    <div class="card"><p>حط ملف الدرس (PDF أو نص) أو الصق المحتوى، وClaude يسوي منه أسئلة وملخص بنفس طريقة هاللعبة. الدرس ينحفظ وتقدر تتحدى فيه أصحابك.</p>
-      <label for="lt">اسم الدرس</label><input id="lt" placeholder="مثال: Biology Midterm">
-      <p><label for="lf">ملف (PDF أو TXT)</label><input id="lf" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf"></p>
-      <label for="lx">أو الصق المحتوى هني</label><textarea id="lx" rows="8" placeholder="الصق القواعد، الكلمات ومعانيها، الشرح…"></textarea>
-      <div class="row" style="margin-top:12px"><button class="primary" id="gen" ${addState.busy || !sample ? 'disabled' : ''}>${addState.busy ? 'جاري التجهيز…' : 'سوّ اللعبة'}</button><span class="note" id="am">${esc(addState.msg || (sample ? '' : 'هالميزة تشتغل لما تفتح اللعبة داخل Claude.'))}</span></div>
-    </div></div></main>`;
+  app.innerHTML = `<main><div class="quiz"><div class="row"><h2 style="flex:1">أضف ملف</h2><button data-go="home">رجوع</button></div>
+    <div class="card step"><span class="sn">1</span><div><h3>انسخ الرسالة</h3><p>اضغط الزر، وبعدها افتح Claude وحط ملفك (PDF أو صور) والصق الرسالة وأرسلها.</p>
+      <div class="row"><button class="primary" id="cpprompt">انسخ الرسالة</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">افتح Claude</a></div>
+      <details style="margin-top:10px"><summary class="note">شوف الرسالة</summary><pre class="prompt" dir="ltr">${esc(AI_PROMPT)}</pre></details></div></div>
+    <div class="card step"><span class="sn">2</span><div><h3>الصق رد Claude</h3><p>لما Claude يخلص، اضغط زر النسخ اللي فوق الكود بالرد، وارجع الصقه هني.</p>
+      <textarea id="lx" rows="7" dir="auto" placeholder="الصق الرد هني…"></textarea>
+      <label for="lt">اسم المادة (اختياري)</label><input id="lt" placeholder="مثال: Biology">
+      <div class="row" style="margin-top:12px"><button class="primary" id="addles">أضف الدرس</button></div>
+      <p class="note" id="am" role="status">${esc(addState.msg || '')}</p></div></div>
+  </div></main>`;
 }
-async function pdfText(file) {
-  if (!window.pdfjsLib) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-  let out = '';
-  for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); const c = await p.getTextContent(); out += c.items.map(it => it.str).join(' ') + '\n'; }
-  return out;
+function parseLesson(t) {
+  t = String(t || '').replace(/```(?:json)?/gi, '');
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0) throw new Error('ما لقيت الأسئلة بالنص اللي لصقته. انسخ رد Claude كامل (زر النسخ اللي فوق الكود).');
+  let j = b > a ? t.slice(a, b + 1) : t.slice(a), d;
+  try { d = JSON.parse(j); } catch (e) {
+    try { d = JSON.parse(j.replace(/,\s*([}\]])/g, '$1')); } catch (e2) {
+      const open = (j.match(/[{[]/g) || []).length - (j.match(/[}\]]/g) || []).length;
+      throw new Error(open > 0 ? 'الرد ناقص، Claude ما كمله. قول له: «سوها أقصر، 60 سؤال بس» وانسخ الرد الجديد.' : 'الرد فيه خطأ. اطلب من Claude يرسله مرة ثانية كـ JSON بس.');
+    }
+  }
+  const secs = (Array.isArray(d) ? d : d.sections || []).map(s => ({
+    name: String(s.name || s.title || '').slice(0, 80),
+    learn: (s.learn || s.summary || []).map(String).slice(0, 12),
+    questions: (s.questions || s.qs || []).map(q => {
+      let o = (q.o || q.options || []).map(x => String(x).trim()).filter(Boolean);
+      const ans = q.answer != null ? q.answer : q.a;
+      const k = typeof ans === 'number' ? ans : typeof ans === 'string' ? o.indexOf(ans.trim()) : 0;
+      if (k > 0 && k < o.length) o = [o[k], ...o.filter((_, i) => i !== k)];
+      o = o.filter((x, i) => o.indexOf(x) === i).slice(0, 5);
+      return { q: String(q.q || q.question || '').trim(), o, x: String(q.x || q.explain || q.explanation || '') };
+    }).filter(q => q.q && q.o.length >= 2)
+  })).filter(s => s.questions.length);
+  if (!secs.length) throw new Error('ما طلعت أسئلة من الرد. تأكد إنك نسخت الرد كامل.');
+  return { title: String(d.title || 'درس جديد').slice(0, 60), sub: String(d.sub || '').slice(0, 140), sections: secs.slice(0, 20) };
 }
-async function genLesson() {
-  const title = $('#lt').value.trim(), f = $('#lf').files[0];
-  let text = $('#lx').value.trim();
+function saveLesson(d, quiet) {
+  const my = ls.get('mylessons', []).filter(x => x.id !== d.id); my.push(d); ls.set('mylessons', my);
+  const old = lessons.findIndex(l => l.id === d.id); const L = customLesson(d);
+  if (old >= 0) lessons[old] = L; else lessons.push(L);
+  return L;
+}
+function addLesson() {
   const am = $('#am');
   try {
-    addState.busy = true; $('#gen').disabled = true; $('#gen').textContent = 'جاري التجهيز…';
-    if (f) { am.textContent = 'أقرا الملف…'; text = (f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? await pdfText(f) : await f.text()) + '\n' + text; }
-    if (text.length < 200) throw new Error('المحتوى قصير وايد، حط الملف أو الصق الدرس كامل.');
-    text = text.slice(0, 90000);
-    am.textContent = 'Claude يسوي الأسئلة… (ممكن ياخذ دقيقة أو ثنتين)';
-    const prompt = `You are building a study game from a lesson file. The student wants to score full marks, so cover EVERY rule, word, definition and fact in the content.
-Return ONLY JSON, no prose, in this shape:
-{"title":"short title","sub":"one-line Arabic description of what is covered","sections":[{"name":"section name","learn":["short summary bullet in Kuwaiti/Gulf Arabic"],"questions":[{"q":"question text","o":["CORRECT answer first","wrong 1","wrong 2","wrong 3"],"x":"short explanation in Kuwaiti/Gulf Arabic of why it is correct"}]}]}
-Rules: 4–12 sections following the file's own structure. 8–25 multiple-choice questions per section. For vocabulary give meaning questions (word → Arabic meaning) and fill-in-the-blank. Keep questions in the language of the subject. Distractors must be plausible and clearly wrong. The correct answer is ALWAYS the first option.
-Lesson content:
-"""${text}"""`;
-    const res = await sample(prompt, { modelTier: 'complex', onText: ({ text }) => { am.textContent = 'Claude يكتب… ' + text.length + ' حرف'; } });
-    const d = JSON.parse(res.text.replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
-    if (title) d.title = title;
-    const id = 'L' + Date.now().toString(36);
-    d.id = id; d.by = pname || '';
-    const L = customLesson(d);
-    if (!L.sections.length) throw new Error('ما طلعت أسئلة، جرب مرة ثانية.');
-    lessons.push(L); curId = id; ls.set('lesson', id);
-    let shared = false;
-    if (db) { try { await withTimeout(db.doc('lessons/' + id).set({ title: L.title, by: pname || '', json: JSON.stringify(d), at: Date.now() }), 15000); shared = true; } catch (e) {} }
-    if (!shared) { const my = ls.get('mylessons', []); my.push(d); ls.set('mylessons', my); }
-    addState = { busy: false, msg: '' };
-    toast(shared ? 'الدرس جاهز وصار متاح للكل' : 'الدرس جاهز (محفوظ عندك)');
+    const d = parseLesson($('#lx').value);
+    const t = $('#lt').value.trim(); if (t) d.title = t.slice(0, 60);
+    d.id = 'L' + Date.now().toString(36); d.by = pname || '';
+    const L = saveLesson(d);
+    curId = L.id; ls.set('lesson', curId); addState = { busy: false, msg: '' };
+    const n = L.sections.reduce((a, s) => a + s.gen().length, 0);
+    toast(`انضاف «${L.title}»: ${n} سؤال`);
     view = 'home'; render(); scrollTo(0, 0);
-  } catch (e) {
-    addState = { busy: false, msg: (e && e.code === 'not_granted') ? 'لازم توافق على استخدام Claude.' : (e && e.message) || 'صار خطأ، جرب مرة ثانية.' };
-    if (view === 'add') render();
-  }
+  } catch (e) { addState.msg = e.message; am.textContent = e.message; am.classList.add('bad'); }
 }
 function goHome() { leaveLive(); view = 'home'; if (location.hash) history.replaceState(null, '', location.pathname + location.search); render(); scrollTo(0, 0); }
 
@@ -763,7 +789,9 @@ document.addEventListener('click', async e => {
     inv = { kind: 'c', code, opp: null, tag: lessonTag(cur()) };
     view = 'invite'; return render();
   }
-  if (b.id === 'gen') return genLesson();
+  if (b.id === 'addles') return addLesson();
+  if (b.id === 'cpprompt') { try { await navigator.clipboard.writeText(AI_PROMPT); toast('نسخت الرسالة، الحين افتح Claude'); } catch (e) { const d = b.closest('.card').querySelector('details'); d.open = true; toast('ما قدرت أنسخ، انسخها بإيدك من تحت'); } return; }
+  if (b.id === 'delles') { const L = cur(); if (L.builtIn) return; if (!confirm('تبي تحذف «' + L.title + '»؟')) return; ls.set('mylessons', ls.get('mylessons', []).filter(x => x.id !== L.id)); lessons.splice(lessons.indexOf(L), 1); curId = lessons[0].id; ls.set('lesson', curId); toast('انحذف الدرس'); return render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'ncustom') { const v = Math.max(1, Math.min(100, parseInt(e.target.value) || 20)); setup.n = v; saveSetup(); } });
 document.addEventListener('keydown', e => {
